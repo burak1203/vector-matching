@@ -1,0 +1,10 @@
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# CLAUDE.md: gelen xlsx'ler repoya girmez.
+data/raw/
+data/cache/
+
+.env

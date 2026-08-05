@@ -1,0 +1,99 @@
+# Projenin ayar dosyasi. Esikler ve sozlukler koda gomulmez, buraya yazilir.
+# Bu dosyayi Excel'den anlayan biri de duzenleyebilmeli: dogal Turkce yazin,
+# eslestirme normalize edilmis metin uzerinden yapilir (buyuk/kucuk harf,
+# Turkce karakter ve noktalama farki onemsizdir).
+
+# ---------------------------------------------------------------------------
+# Kolon eslemeleri  (src/io_excel.py)
+# ---------------------------------------------------------------------------
+kolonlar:
+  # Kanonik alan -> kaynak dosyalarda gorulen sutun basliklari.
+  # Sutun adlari ve sayisi sirketten sirkete degisiyor; sabit isimle sutun
+  # okunmaz. Yeni bir sirket geldiginde sadece buraya satir eklenir.
+  esanlamlilar:
+    urun_grubu:    ["ÜRÜN GRUBU ADI", "ürün grubu", "grup"]
+    seri:          ["seri", "seri adı"]
+    bolum:         ["bolum", "bölüm"]
+    uretim_kodu:   ["ÜRETİM KODU", "üretim kodu"]
+    urun_kodu:     ["ÜRÜN KODU", "ürün kodu", "stok kodu", "referans_no", "referans no", "referans"]
+    # B listesinde referanslar sablonlu basiliyor (0140XX00-Y50101); acilmis
+    # hali urun_kodu'na, basili hali buraya gider. A listesinde karsiligi yok.
+    referans_sablon: ["referans_sablon"]
+    urun_adi:      ["ÜRÜN ADI", "ürün adı", "urun_adi", "açıklama", "ürün adı (tuş/kapak + mekanizma)"]
+    renk:          ["renk"]
+    adet_barkodu:  ["ADET BARKODU", "adet barkodu", "barkod"]
+    poset_barkodu: ["POŞET BARKODU", "poşet barkodu"]
+    kutu_barkodu:  ["KUTU BARKODU", "kutu barkodu"]
+    koli_barkodu:  ["KOLİ BARKODU", "koli barkodu"]
+    poset_adet:    ["POŞET ADET", "poşet adet"]
+    kutu_adet:     ["KUTU ADET", "kutu adet", "kutu_adet", "kutu adeti", "kutu (adet)"]
+    koli_adet:     ["KOLİ ADET", "koli adet", "koli_adet", "koli adeti", "koli (adet)"]
+    fiyat:         ["fiyat", "liste fiyatı", "liste fiyatı (tl)"]
+    kaynak_sayfa:  ["sayfa"]
+    ek_alanlar:    ["ek_alanlar", "ek alanlar"]
+
+  # Fiyat sutununun adi donemle degisiyor: "2026-1 LİSTE FİYATI".
+  # Esanlamlilar listesinde bulunamazsa bu desen denenir. Desen NORMALIZE
+  # edilmis baslikla eslesir ("2026-1 LİSTE FİYATI" -> "2026 1 liste fiyati"),
+  # yil ve donem yakalanip kayda islenir.
+  fiyat_deseni: '^(\d{4})\s+(\d{1,2})\s+liste fiyati$'
+
+  # Baslik satiri her zaman ilk satir degil (ustte logo/baslik olabilir).
+  # Ilk kac satirda aranacak:
+  baslik_arama_derinligi: 15
+  # Bir satirin baslik sayilmasi icin gereken en az eslesen sutun sayisi:
+  en_az_eslesen_sutun: 3
+
+# ---------------------------------------------------------------------------
+# Normalizasyon sozlukleri  (src/normalize.py)
+# ---------------------------------------------------------------------------
+normalizasyon:
+  # Kisaltmalar. Ayni dosyanin ICINDE bile tutarsiz kullanilmislar; acilmazsa
+  # fuzzy skoru cokuyor. (A listesinde olculen: Şebeke 34 / Şbk 23 / Şeb. 4,
+  # Anahtarlı 45 / Anah. 1, Kablolu 23 / Kab. 4, Bloğu 3 / Blğ. 10)
+  kisaltmalar:
+    "Şbk": "Şebeke"
+    "Şeb.": "Şebeke"
+    "Blğ.": "Bloğu"
+    "Kab.": "Kablolu"
+    "Oto.": "Otomatlı"
+    "Anah.": "Anahtarlı"
+    "Tel.": "Telefon"
+    "Mod.": "Modül"
+    "Kap.": "Kapaklı"
+    "Top.": "Topraklı"
+    "Ara S.": "Ara Sahalı"
+    "Amp": "Amper"
+    "Mt": "Metre"
+
+  # Bilinen yazim hatalari. Normalizasyon bunlari cozmez: "lnox" kucuk L ile
+  # yazilmis, "Inox" buyuk I ile; normalize edildiklerinde hala farklilar.
+  # Duzeltilen her satir cikti raporunda isaretlenir, sessizce degistirilmez.
+  #
+  # Buraya SADECE normalizasyonun cozemedigi hatalar yazilir. Ornegin
+  # "Çoçuk"/"Çocuk" farki norm() sonrasi zaten kayboluyor (ikisi de "cocuk");
+  # boyle bir satir hicbir sey yapmaz, yaziyormus gibi gorunur. Anahtari ve
+  # degeri normalize edildiginde ayni olan girdiler yuklenirken atilir.
+  yazim_hatalari:
+    "lnox": "Inox"
+    "Guvcu": "Gücü"
+    "Elekrik": "Elektrik"
+
+# ---------------------------------------------------------------------------
+# Esikler  (eval/evaluate.py ile olculecek - SU AN UYDURMA DEGERLER DEGIL,
+# olculene kadar bos birakiliyor; pipeline bunlar bos iken calismayi reddeder)
+# ---------------------------------------------------------------------------
+esikler:
+  yesil_fuzzy: null
+  yesil_vektor: null
+  sari_fuzzy: null
+  sari_vektor: null
+
+# ---------------------------------------------------------------------------
+# Embedding  (src/embed.py)
+# ---------------------------------------------------------------------------
+embedding:
+  saglayici: "openai"
+  model: "text-embedding-3-small"
+  batch_boyutu: 128
+  aday_sayisi: 5
