@@ -1,0 +1,35 @@
+# requirements-dev.in'den uretildi. Elle duzenlemeyin; .in dosyasini degistirin.
+# Calisma zamani paketlerini de icerir.
+
+-r requirements.txt
+
+pdfplumber==0.11.10
+    # via -r requirements-dev.in
+pdfminer.six==20260107
+    # via pdfplumber
+pypdfium2==5.12.1
+    # via pdfplumber
+pillow==12.3.0
+    # via pdfplumber
+charset-normalizer==3.4.9
+    # via pdfminer.six
+cryptography==50.0.0
+    # via pdfminer.six
+cffi==2.1.1
+    # via cryptography
+pycparser==3.0
+    # via cffi
+rapidfuzz==3.14.5
+    # via -r requirements-dev.in
+pytest==9.1.1
+    # via -r requirements-dev.in
+iniconfig==2.3.0
+    # via pytest
+packaging==26.3
+    # via pytest
+pluggy==1.6.0
+    # via pytest
+Pygments==2.20.0
+    # via pytest
+colorama==0.4.6
+    # via pytest
