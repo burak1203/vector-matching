@@ -1,0 +1,299 @@
+
+============================================================================
+  FUZZY BASELINE RAPORU
+============================================================================
+  kaynak       : C:\Users\talha\OneDrive\Belgeler\Codes\vector-matching\data\labeled\gold_v1.xlsx
+  satir sayisi : 450
+  not          : bu dosyanin adaylari token_set_ratio ile uretildi;
+                 asagidaki her sayi o aday havuzu icin gecerlidir.
+
+============================================================================
+  1. SAGLIK KONTROLU
+============================================================================
+
+1.1  Etiket dagilimi
+----------------------------------------------------------------------------
+  EŞLEŞİR            63
+  EŞLEŞMEZ          385
+  EMİN DEĞİLİM        2
+
+  dosyada birebir yazan degerler:
+    'EŞLEŞMEZ'                385
+    'EŞLEŞİR'                  63
+    'KARARSIZ'                  2   <-- acilir liste disi
+
+1.2  A urunu bazinda
+----------------------------------------------------------------------------
+  A urunu sayisi                    : 150
+  aday sayisi dagilimi              : {3: 150}
+  hic ESLESIR'i olmayan A urunu     : 92   <-- TOP-3 RECALL TAVANI BURADAN CIKAR
+  tam 1 ESLESIR                     : 53
+  birden fazla ESLESIR (1:N)        : 5
+  ESLESIR yok ama EMİN DEĞİLİM var : 2   (karar askida - kesin 'eslesme yok' sayilamaz)
+  ayni A urun adini paylasan secim  : 49 urun / 20 farkli ad
+     Tabakali ornekleme ayni urunu farkli renk grubundan birden cok
+     kez secebiliyor. Bagimsiz ornek sayisi 150 degil, 121.
+
+1.3  1:N vakalari (bir A urunu, birden cok dogru B karsiligi)
+----------------------------------------------------------------------------
+  0065  Tekli Data Prizi [Cat6]
+          -> Tekli Data Prizi (RJ45 Cat6) [01051100-100169] 100
+          -> Data Prizi (RJ45 Cat6) [01431110-157169] 85.7
+  0075  Çocuk Korumalı Kapaklı Topraklı Priz
+          -> Çocuk Korumalı Kapaklı Topraklı Priz [01231100-152138] 100
+          -> Çocuk Korumalı Topraklı Priz Kapaklı [01431110-152138] 100
+  0094  Tekli Data Prizi [Cat6]
+          -> Tekli Data Prizi (RJ45 Cat6) [01051100-100169] 100
+          -> Data Prizi (RJ45 Cat6) [01431110-157169] 85.7
+  0124  Tekli Data Prizi [Cat6]
+          -> Tekli Data Prizi (RJ45 Cat6) [01051100-100169] 100
+          -> Data Prizi (RJ45 Cat6) [01431110-157169] 85.7
+  0129  Tekli Data Prizi [Cat6]
+          -> Tekli Data Prizi (RJ45 Cat6) [01051100-100169] 100
+          -> Data Prizi (RJ45 Cat6) [01431110-157169] 85.7
+
+1.4  Uyarilar
+----------------------------------------------------------------------------
+  doldurulmamis karar hucresi yok.
+
+  [sozluk_disi_etiket] satir 155: 'KARARSIZ' acilir liste disinda; 'EMİN DEĞİLİM' sayildi
+  [sozluk_disi_etiket] satir 227: 'KARARSIZ' acilir liste disinda; 'EMİN DEĞİLİM' sayildi
+
+============================================================================
+  2. SADECE-FUZZY REFERANS KOSUSU
+============================================================================
+  metrik disi birakilan satir: 2  (EMİN DEĞİLİM + bos + taninmayan)
+  metrige giren satir        : 448
+
+2.1  Aday bulma basarisi (payda: 150 A urununun tamami)
+----------------------------------------------------------------------------
+  top-1 dogruluk  :  46/150  =  30.7%   (en iyi aday dogru cikan A urunu)
+  top-3 recall    :  58/150  =  38.7%   (uc adaydan en az biri dogru)
+  top-3 ust sinir :  60/150  =  40.0%   (2 askida karar dogru sayilirsa)
+
+  ! Payda 150; oysa A urunlerinin bir kisminin B listesinde karsiligi
+    hic olmayabilir. Etiketleyen kisi sadece uc adayi gordu, B'nin
+    tamamini taramadi - dolayisiyla 'karsiligi var mi' bilinmiyor.
+    Bu yuzden top-3 recall gercek recall'un ALT SINIRIDIR.
+    Ama pipeline acisindan baglayici olan sayi budur: aday uretimi
+    fuzzy top-3 ile sinirli kaldigi surece bu 150 urunun en fazla
+    58 tanesi eslesebilir; sonraki hicbir asama
+    (embedding, veto, esik) bu tavani yukseltemez.
+
+2.2  Dogru adayin kacinci sirada bulundugu
+----------------------------------------------------------------------------
+  rutbe 1:  46 ESLESIR  ( 73.0% of 63)
+  rutbe 2:  10 ESLESIR  ( 15.9% of 63)
+  rutbe 3:   7 ESLESIR  ( 11.1% of 63)
+
+2.3  Skor dagilimlari yan yana
+----------------------------------------------------------------------------
+                 n      min       q1   medyan       q3      max
+  ESLESIR       63     50.0     86.5    100.0    100.0    100.0
+  ESLESMEZ     385     38.3     58.5     71.8    100.0    100.0
+
+  CAKISMA BOLGESI: [50, 100]  - iki dagilimin da icinde deger tasidigi aralik
+  ESLESIR dagilimi ESLESMEZ dagiliminin TAMAMEN ICINDE.
+  Bu 'kismen ortusuyor' degil, 'ic ice gecmis' demektir:
+  skorun tek basina ayirici gucu yok.
+
+2.4  Histogram (cakisma goze batsin diye)
+----------------------------------------------------------------------------
+          aralik   ESLESIR   ESLESMEZ
+        [35, 40)         0          3   ...
+        [40, 45)         0          6   ......
+        [45, 50)         0         30   ..............................
+        [50, 55)         1         26   #..........................
+        [55, 60)         1         65   #........................................
+        [60, 65)         0         20   ....................
+        [65, 70)         1         34   #..................................
+        [70, 75)         1         26   #..........................
+        [75, 80)         4          7   ####.......
+        [80, 85)         1         24   #........................
+        [85, 90)        11         36   ###########....................................
+        [90, 95)         4          3   ####...
+       [95, 100)         1          0   #
+           = 100        38        105   ######################################........................................
+
+  # = ESLESIR   . = ESLESMEZ
+
+============================================================================
+  3. ESIK TARAMASI  (skor = token_set_ratio, dosyadaki 'skor' sutunu)
+============================================================================
+  Kisitlar:
+    (a) yesil kutuda precision = 1.0
+    (b) hicbir ESLESIR kirmiziya dusmesin
+  Amac: sari (insana giden) satir sayisini minimize etmek.
+
+  (b) olmadan problem bozuktur: kisitsiz optimum 'esigi yukari cek,
+  kalani kirmiziya at' olur - insana giden satir azalir ama azalmasinin
+  sebebi eslesmelerin bulunmamasidir. 3.2'deki son satir bunu gosteriyor.
+
+3.1  Optimum (kayip = 0)
+----------------------------------------------------------------------------
+  yesil sinir : kurulamadi
+  sari  sinir : skor >= 50
+
+  YESIL     0 satir  (  0.0%)  precision = -  [0 dogru / 0 yanlis]
+  SARI    409 satir  ( 91.3%)  <- insana giden
+  KIRMIZI  39 satir  (  8.7%)  [0 dogru eslesme burada kayboluyor]
+
+  yakalanan eslesme: 63/63   (yesil 0 + sari 63)
+
+  >> YESIL BANT KURULAMIYOR. <<
+  En yuksek ESLESMEZ skoru 100, en yuksek ESLESIR skoru 100.
+  Yanlis eslesmeler olcegin en tepesine kadar cikiyor, dolayisiyla
+  'su skorun ustundekiler kesin dogrudur' denebilecek bir kesim
+  noktasi YOK. Toplu onay kutusu bu skorla kurulamaz.
+  skor = 100 olan 143 satirin 38 tanesi dogru, 105 tanesi yanlis  -> precision 0.266
+
+3.2  Kayip odunlesmesi (kisit (b) gevsetilirse)
+----------------------------------------------------------------------------
+  'kayip' = kirmiziya dusurulmesine razi olunan dogru eslesme sayisi
+
+     kayip   yesil    sari  kirmizi  kaybolan   yesil sinir   sari sinir
+         0       0     409       39         0             -           50
+         1       0     361       87         1             -         57.1
+         2       0     262      186         2             -           69
+         3       0     243      205         3             -         73.7
+         5       0     229      219         4             -         78.3
+        10       0     198      250         9             -         85.7
+  sinirsiz       0     143      305        25             -          100
+
+  Son satir (sinirsiz) = istegin literal okumasi. Sari 409'dan 143'a iniyor
+  ama 25/63 dogru eslesme kirmiziya dusuyor - yani insana daha az
+  satir gosterilmesinin tek sebebi eslesmelerin bulunmamasi. Sari sifira
+  hic inmiyor cunku yesil bant kurulamadigi surece en yuksek skoru tasiyan
+  satirlar sarida takili kaliyor. Birincil sonuc kayip = 0 satiridir.
+
+============================================================================
+  4. OLCUT KARSILASTIRMASI  (ADIL: ayni 448 etiketli cift)
+============================================================================
+  Bolum 3 'esik yok' diyorsa siradaki soru sudur: bu fuzzy'nin
+  genel kusuru mu, yoksa token_set_ratio'ya mi ozgu? Ayni etiketli
+  set uzerinde ayni ad ciftleri farkli olcutlerle yeniden puanlandi.
+
+  Butun olcutler AYNI populasyonda ve populasyonun tamami etiketli;
+  bu tablo yansiz. Embedding de (varsa) buraya dahil - 'dogru olani
+  ustte siralayabiliyor mu' sorusu boyle adil sorulur.
+
+  DIKKAT: adaylar token_set_ratio ile secildi. Bu tablo sadece
+  siralama + esik farkini olcer; top-3 recall tavanini DEGISTIRMEZ.
+
+                 olcut  poz_min  neg_max  yesil   sari  kirmizi   top-1
+       token_set_ratio     50.0    100.0      0    409       39   46/150
+      token_sort_ratio     28.6     93.9     26    371       51   54/150
+                WRatio     80.0     95.0     21    307      120   45/150
+                 ratio     33.3     93.3     23    337       88   52/150
+         partial_ratio     50.0    100.0      0    409       39   42/150
+
+  poz_min = en dusuk ESLESIR skoru   neg_max = en yuksek ESLESMEZ skoru
+  neg_max >= poz dagiliminin tepesi ise yesil bant kurulamaz.
+  top-1  = uc aday bu olcute gore yeniden siralanirsa 1. sirasi dogru
+           cikan A urunu sayisi.
+
+  token_sort_ratio icin optimum:
+  yesil sinir : skor >= 94.5455
+  sari  sinir : 28.5714 <= skor < 94.5455
+
+  YESIL    26 satir  (  5.8%)  precision = 1.000  [26 dogru / 0 yanlis]
+  SARI    371 satir  ( 82.8%)  <- insana giden
+  KIRMIZI  51 satir  ( 11.4%)  [0 dogru eslesme burada kayboluyor]
+
+  yakalanan eslesme: 63/63   (yesil 26 + sari 37)
+
+  ayni bolunmeyi veren esik araligi: (93.8776, 94.5455]   -> onerilen: 94.2
+  pay: 0.67 puan  (esigin altindaki en yakin satir yanlis eslesme, skoru 93.8776)
+  ! Pay dar. Bu ayrim tek bir orneklemde olculdu; yeni veride
+    korunacaginin garantisi yok. Esik buraya cakili tutulmamali,
+    her yeni etiketli sette yeniden olculmeli.
+
+  WRatio icin optimum:
+  yesil sinir : skor >= 96.9697
+  sari  sinir : 80 <= skor < 96.9697
+
+  YESIL    21 satir  (  4.7%)  precision = 1.000  [21 dogru / 0 yanlis]
+  SARI    307 satir  ( 68.5%)  <- insana giden
+  KIRMIZI 120 satir  ( 26.8%)  [0 dogru eslesme burada kayboluyor]
+
+  yakalanan eslesme: 63/63   (yesil 21 + sari 42)
+
+  ayni bolunmeyi veren esik araligi: (95, 96.9697]   -> onerilen: 96
+  pay: 1.97 puan  (esigin altindaki en yakin satir yanlis eslesme, skoru 95)
+  ! Pay dar. Bu ayrim tek bir orneklemde olculdu; yeni veride
+    korunacaginin garantisi yok. Esik buraya cakili tutulmamali,
+    her yeni etiketli sette yeniden olculmeli.
+
+  ratio icin optimum:
+  yesil sinir : skor >= 94.5455
+  sari  sinir : 33.3333 <= skor < 94.5455
+
+  YESIL    23 satir  (  5.1%)  precision = 1.000  [23 dogru / 0 yanlis]
+  SARI    337 satir  ( 75.2%)  <- insana giden
+  KIRMIZI  88 satir  ( 19.6%)  [0 dogru eslesme burada kayboluyor]
+
+  yakalanan eslesme: 63/63   (yesil 23 + sari 40)
+
+  ayni bolunmeyi veren esik araligi: (93.3333, 94.5455]   -> onerilen: 93.9
+  pay: 1.21 puan  (esigin altindaki en yakin satir yanlis eslesme, skoru 93.3333)
+  ! Pay dar. Bu ayrim tek bir orneklemde olculdu; yeni veride
+    korunacaginin garantisi yok. Esik buraya cakili tutulmamali,
+    her yeni etiketli sette yeniden olculmeli.
+
+============================================================================
+  5. ADAY URETIMI: REFERANS KOSULARI YAN YANA
+============================================================================
+  ATLANDI - embedding kosusu calistirilmadi.
+  Sebep: --embed-yok verildi ya da API anahtari/kaynak liste yok.
+  Bu bolum olmadan CLAUDE.md'nin 'Olcum protokolu' bolumu eksik:
+  'Referans kosular: sadece fuzzy / sadece embedding / hibrit'.
+
+============================================================================
+  6. SONUC
+============================================================================
+
+a) ADAY URETIMI TAVANI  -  58/150 (38.7%)
+   Fuzzy top-3, 150 A urununun 92 tanesinde tek bir
+   dogru aday bile getiremedi. Bu sayi esikten once gelir ve esikle
+   duzelmez; pipeline'in ust siniri budur.
+
+b) ESIK SECILEMIYOR  -  dagilimlar ic ice.
+   token_set_ratio ile yesil bant kurmak MUMKUN DEGIL: yanlis
+   eslesmeler olcegin en tepesine kadar cikiyor. CLAUDE.md
+   pipeline adim 5 'siralama (precision): adaylara fuzzy
+   (token_set_ratio)' diyor - bu sette o olcut precision
+   asamasini tasiyamiyor.
+
+c) CALISAN OLCUT VAR  -  token_sort_ratio
+   Yesil bant kuruluyor: skor >= 94.2, 26 satir, precision 1.0.
+   En yuksek ESLESMEZ skoru 93.8776; pay 0.67 puan.
+   Yeniden siralamada top-1 54/150 (token_set_ratio: 46/150).
+   Yani sorun fuzzy'nin kendisi degil, SECILEN OLCUT.
+
+c2) AMA IS YUKU DUSMUYOR
+   En iyi olcutte bile 371/448 (83%) satir insana gidiyor;
+   toplu onaya giden sadece 26 (6%). Yani fuzzy skoru tek basina
+   'tum yesilleri onayla' kutusunu doldurmuyor. CLAUDE.md'nin
+   'ikinci calistirmada is yuku belirgin dusmeli' hedefi bu skora
+   degil ALIAS TABLOSUNA bagli - onay biriktikce dusecek, esik
+   ayarlayarak degil.
+
+d) NE YAPILMALI
+   1. CLAUDE.md pipeline adim 5 duzeltilmeli: precision
+      asamasinda token_set_ratio yerine token_sort_ratio (ya da
+      olculmus baska bir olcut) kullanilmali. Sozlesme once guncellenir.
+   2. Asil darbogaz esik degil ADAY URETIMI. Onceligi buraya
+      vermek lazim: 92 urunde dogru aday hic gelmedi.
+      CLAUDE.md'nin embedding hipotezinin sinanacagi yer tam burasi;
+      embedding'in top-3 recall'u yukseltip yukseltmedigi olculmeli.
+   3. Bu setin bir eksigi var: etiketleyen kisi sadece uc adayi
+      gordu. 'Dogru karsilik B'de var miydi?' sorusu cevapsiz. Gercek
+      recall ancak sifir-ESLESIR cikan urunler icin B elle tarandiginda
+      bilinir; o yapilmadan yukaridaki tavan bir ALT SINIRDIR.
+   4. 5 adet 1:N vakasi var. Pipeline 'tek
+      dogru cevap' varsayimiyla yazilirsa bunlar hatali sayilir;
+      export birden fazla dogru adayi tasiyabilmeli.
+   5. config.yaml'daki esikler HALA BOS BIRAKILMALI. Yukaridaki
+      sayilar tek bir olcumden geliyor ve aday uretimi degistiginde
+      (embedding eklendiginde) hepsi degisecek. Once aday uretimi
+      cozulur, sonra esik olculur.
