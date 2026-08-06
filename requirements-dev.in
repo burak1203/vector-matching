@@ -1,13 +1,8 @@
 # Gelistirme / tek seferlik arac bagimliliklari.
 # Calisma zamani (src/, app/) bunlara bagimli DEGILDIR.
 
-pdfplumber        # scripts/pdf_to_csv.py       - B sirketi PDF fiyat listesi donusumu
-rapidfuzz         # scripts/etiket_adaylari.py  - eval seti aday uretimi
-                  # eval/evaluate.py            - olcut karsilastirmasi
+pdfplumber        # scripts/pdf_to_csv.py - B sirketi PDF fiyat listesi donusumu
 pytest            # tests/
 
-# eval/evaluate.py ayrica openpyxl kullanir; o zaten requirements.in'de
-# (calisma zamani bagimliligi), burada tekrar edilmiyor.
-
-# Not: rapidfuzz ileride src/fuzzy.py ile calisma zamani bagimliligi olacak;
-# o zaman requirements.in'e tasinir. Su an sadece tek seferlik betikte.
+# rapidfuzz artik requirements.in'de: src/fuzzy.py ile calisma zamani
+# bagimliligi oldu, burada tekrar edilmiyor.

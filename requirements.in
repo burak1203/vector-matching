@@ -1,11 +1,11 @@
 # Calisma zamani bagimliliklari (src/, app/).
 # Bir paket ancak kodda kullanildiginda buraya girer.
 
-openpyxl          # src/io_excel.py - xlsx okuma
+openpyxl          # src/io_excel.py, src/export.py - xlsx okuma/yazma
 PyYAML            # src/config.py   - config.yaml
 numpy             # src/embed.py    - vektor matrisi + cosine (emb_b @ emb_a.T)
-requests          # src/embed.py    - embedding API cagrisi
+requests          # src/embed.py, src/llm.py - API cagrilari
+rapidfuzz         # src/fuzzy.py    - token_sort_ratio
 
 # Sirasi geldikce eklenecek (CLAUDE.md "Kod konvansiyonlari"):
-#   rapidfuzz  -> src/fuzzy.py
 #   streamlit  -> app/

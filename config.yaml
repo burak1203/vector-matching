@@ -80,20 +80,42 @@ normalizasyon:
     "Elekrik": "Elektrik"
 
 # ---------------------------------------------------------------------------
-# Esikler  (eval/evaluate.py ile olculecek - SU AN UYDURMA DEGERLER DEGIL,
-# olculene kadar bos birakiliyor; pipeline bunlar bos iken calismayi reddeder)
-# ---------------------------------------------------------------------------
-esikler:
-  yesil_fuzzy: null
-  yesil_vektor: null
-  sari_fuzzy: null
-  sari_vektor: null
-
-# ---------------------------------------------------------------------------
-# Embedding  (src/embed.py)
+# Embedding  (src/embed.py)  - aday cekme
 # ---------------------------------------------------------------------------
 embedding:
-  saglayici: "openai"
+  saglayici: "openai"          # openai | gemini
   model: "text-embedding-3-small"
-  batch_boyutu: 128
-  aday_sayisi: 5
+
+# ---------------------------------------------------------------------------
+# LLM karari  (src/llm.py)  - hangi aday dogru, yoksa hicbiri mi
+# ---------------------------------------------------------------------------
+# Bir A urunu + butun adaylari TEK istekte gider (CLAUDE.md pipeline adim 4).
+# 1341 satirlik liste = 1341 cagri, aday basina ayri cagri degil.
+llm:
+  saglayici: "openai"          # openai | gemini
+  # Ucuz/hizli sinif model yeter; karar 10 kisa satir arasindan secim yapmak.
+  # Degistirilecekse once olculur (CLAUDE.md "Olcum protokolu").
+  model: "gpt-4o-mini"
+  aday_sayisi: 10              # LLM'e sunulan aday sayisi (cosine top-N)
+  paralel_istek: 10            # es zamanli HTTP istegi
+
+# ---------------------------------------------------------------------------
+# Korumalar  (src/pipeline.py)  - deterministik, LLM'e sorulmaz
+# ---------------------------------------------------------------------------
+korumalar:
+  # Iki tarafin fiyat orani bu katsayiyi asiyorsa "yuksek" guven "orta"ya
+  # cekilir ve gerekceye "[fiyat orani X.X kat]" eklenir.
+  #
+  # Gerekce: 1341 satirlik kosuda aparat/parca ile komple urunun karismasi
+  # 8 kez oldu ve HEPSI yesilde kaldi - yani kullanici hic gormeden toplu
+  # onaylayacakti. Ornek: "F Konnektor [RG6-U4]" -> "Tekli Uydu Prizi F
+  # Konnektorlu" (biri kablo ucu aparati, digeri 378 TL'lik duvar prizi).
+  # Fiyat orani bu ikisini ayiran en ucuz sinyal.
+  #
+  # Kural iki tarafin da fiyati varsa uygulanir; biri bossa atlanir.
+  # null verilirse koruma kapanir.
+  fiyat_orani_max: 3.0
+
+# Not: "esikler" bolumu bu surumde YOK. Siniflandirma sabit bir sayisal esige
+# degil LLM'in bildirdigi guven seviyesine dayaniyor (CLAUDE.md "Bu surumde
+# OLMAYANLAR"). Esik taramasi geri gelirse once CLAUDE.md guncellenir.

@@ -7,4 +7,8 @@ __pycache__/
 data/raw/
 data/cache/
 
+# Eslestirme ciktisi: data/raw'daki fiyat listelerinden turer, ayni sebeple
+# repoya girmez. (data/labeled/ ise BILEREK repoda - eval seti.)
+data/*.xlsx
+
 .env
