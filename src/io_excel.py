@@ -236,6 +236,18 @@ def detect_columns(
     )
 
 
+def inspect_columns(yol: Path | str, ayarlar: KolonAyarlari) -> ColumnMapping:
+    """Dosyayi OKUMADAN sadece kolon eslemesini dondurur.
+
+    Yeni bir sirketin listesi geldiginde ilk soru "hangi sutun neye eslesti"
+    olur; bunu ogrenmek icin butun dosyayi isleyip LLM'e para harcamak
+    gerekmemeli. scripts/karsilastir.py --basliklar bunu kullanir.
+
+    Eslesme kurulamiyorsa KaynakDosyaHatasi firlatir (cozum onerisiyle).
+    """
+    return _baslik_satirini_bul(_kaynak_satirlari(Path(yol)), ayarlar)
+
+
 def _baslik_satirini_bul(
     satirlar: Sequence[Sequence[Any]], ayarlar: KolonAyarlari
 ) -> ColumnMapping:

@@ -54,15 +54,114 @@ OPENAI_API_KEY=sk-...
 
 Anahtar **koda veya repoya asla yazılmaz**; `.env` gitignore'dadır.
 
-Geliştirme (test + PDF dönüştürme) için ek olarak:
+Geliştirme (test + PDF dönüştürme) için ek olarak, test veya pdf dönüştürülme yapılmayacaksa yapmaya gerek yok:
 
 ```
 venv\Scripts\python -m pip install -r requirements-dev.txt
 ```
 
-Kaynak dosyalar `data/raw/` altına konur (repoya girmez):
-- A listesi: `.xlsx`
-- B listesi: `.csv` (PDF'ten geliyorsa önce `scripts/pdf_to_csv.py`)
+---
+
+## İki Excel'i karşılaştırma
+
+**Excel'leri birleştirmiyorsunuz.** Araç iki ayrı dosya alır, tek karşılaştırma
+tablosu üretir. Elle birleştirme ya da ara adım yok.
+
+İki taraf da `.xlsx`, `.xlsm` veya `.csv` olabilir — B'nin csv olma zorunluluğu
+yoktur.
+
+### 1. Dosyaları koyun
+
+```
+data/raw/firma1.xlsx
+data/raw/firma2.xlsx
+```
+
+`data/raw/` gitignore'dadır; ham fiyat listeleri repoya girmez.
+
+Liste PDF olarak geldiyse önce çevirin:
+`venv\Scripts\python scripts/pdf_to_csv.py` (tek seferlik, `pdfplumber` ister).
+
+### 2. Sütunları tanıtın — asıl iş burası
+
+Kod sütunları başlık adından tanır ve adlar şirketten şirkete değişir. Önce
+**hiç para harcamadan** ne tanıdığına bakın:
+
+```
+venv\Scripts\python scripts/karsilastir.py ^
+    --a "data/raw/firma1.xlsx" --b "data/raw/firma2.xlsx" --basliklar
+```
+
+`--basliklar` dosyaları okumaz, API'ye çıkmaz, çıktı yazmaz. Sadece eşlemeyi
+gösterir:
+
+```
+--- A: firma1.xlsx
+    baslik satiri: 1   (3 sutun eslesti)
+      fiyat            <- 'SATIS FIYATI' *
+      urun_adi         <- 'MALZEME ADI' *
+      urun_kodu        <- 'STOK KODU' *
+    (kullanilmayan sutun: 'BIRIM')
+```
+
+Tanımadığı bir başlık varsa açıkça söyler:
+
+```
+    EKSIK ZORUNLU ALAN: urun_adi
+    Eslesmeyen basliklar: 'Ürün Tanımı'
+    Cozum: config.yaml -> kolonlar.esanlamlilar altinda ilgili
+    alanin listesine bu dosyadaki basligi ekleyin.
+```
+
+O zaman `config.yaml`'a ekleyip tekrar çalıştırın:
+
+```yaml
+kolonlar:
+  esanlamlilar:
+    urun_adi: ["ÜRÜN ADI", "malzeme adı", "ürün tanımı"]   # <- yeni başlık
+```
+
+**Üç alan yeterlidir:** `urun_adi`, `urun_kodu`, `fiyat`. Barkod, koli adedi
+gibi sütunlar gerekmez. Eşleştirme büyük/küçük harf ve Türkçe karakter farkını
+umursamaz (`Ürün Tanımı` ile `ÜRÜN TANIMI` aynıdır).
+
+İkisi de hazır olunca komut bunu söyler ve sonraki adımı yazar.
+
+### 3. Küçük koşun, gözle bakın
+
+```
+venv\Scripts\python scripts/karsilastir.py ^
+    --a "data/raw/firma1.xlsx" --b "data/raw/firma2.xlsx" --limit 50
+```
+
+### 4. Tam koşun
+
+```
+venv\Scripts\python scripts/karsilastir.py ^
+    --a "data/raw/firma1.xlsx" --b "data/raw/firma2.xlsx" --limit 0 ^
+    --out "data/firma1-firma2.xlsx"
+```
+
+### Hangisi A olmalı
+
+**Ürün sayısı fazla olan A olsun.** Kod her A ürünü için B'de karşılık arar;
+A'da olmayan bir ürün çıktıda hiç görünmez. Geniş katalog A tarafına konur.
+
+### Parametre verilmezse
+
+`--a` verilmezse `data/raw/` içindeki **tek** xlsx alınır, `--b` verilmezse
+`data/raw/gunsan_2026_2.csv` denenir. Klasörde birden fazla xlsx varsa kod
+hangisinin A hangisinin B olduğunu bilemez ve durur:
+
+```
+data/raw icinde tam olarak 1 xlsx bekleniyordu, 2 bulundu:
+    firma1.xlsx
+    firma2.xlsx
+  Hangisinin A hangisinin B oldugunu kod bilemez; ikisini de
+  acikca verin:  --a "..." --b "..."
+```
+
+İki yeni dosyayla çalışırken **her zaman `--a` ve `--b` verin.**
 
 ---
 
@@ -81,10 +180,11 @@ hem zaman yakar. Önce küçük bir örnekte çıktı gözle kontrol edilir, son
 
 | Bayrak | Ne yapar |
 |---|---|
-| `--a` | A listesi. Verilmezse `data/raw/` içindeki tek xlsx |
-| `--b` | B listesi (varsayılan `data/raw/gunsan_2026_2.csv`) |
+| `--a` | A listesi (xlsx/xlsm/csv). Verilmezse `data/raw/` içindeki tek xlsx |
+| `--b` | B listesi (xlsx/xlsm/csv). Varsayılan `data/raw/gunsan_2026_2.csv` |
 | `--out` | Çıktı xlsx (varsayılan `data/eslestirme.xlsx`) |
 | `--limit N` | İlk N A ürünü. `0` = tamamı |
+| `--basliklar` | Sadece sütun eşlemesini göster ve çık. API'ye çıkmaz |
 | `--kodlar` | Sadece bu dosyadaki A ürün kodları (ölçüm koşusu için) |
 | `--config` | `config.yaml` yolu |
 
@@ -212,7 +312,7 @@ bant hiç kurulamıyordu (bkz. CLAUDE.md "Neden bu mimariye geçildi").
 venv\Scripts\python -m pytest tests/ -q
 ```
 
-271 test, hiçbiri API'ye çıkmaz — `tests/sahte.py` içindeki sahte sağlayıcılar
+276 test, hiçbiri API'ye çıkmaz — `tests/sahte.py` içindeki sahte sağlayıcılar
 kullanılır. Yeni bir test yazarken de ağa çıkmayın.
 
 Kod konvansiyonları [CLAUDE.md](CLAUDE.md) "Kod konvansiyonları" bölümünde.

@@ -234,6 +234,65 @@ def test_kodlar_sutunu_yoksa_durur(ortam, tmp_path):
     assert "kod sutunu" in str(hata.value)
 
 
+# --------------------------------------------------------------------------
+# --basliklar: yeni bir sirket listesinde ILK calistirilan sey
+# --------------------------------------------------------------------------
+
+def test_basliklar_api_ye_cikmaz(ortam, capsys):
+    kod = _kos(ortam, "--basliklar")
+    capsys.readouterr()
+
+    assert kod == 0
+    assert ortam["llm"].cagri_sayisi == 0, "inceleme modu para harcamamali"
+    assert not ortam["out"].exists(), "inceleme modu dosya yazmamali"
+
+
+def test_basliklar_eslemeyi_gosterir(ortam, capsys):
+    _kos(ortam, "--basliklar")
+    cikti = capsys.readouterr().out
+
+    for alan in ("urun_adi", "urun_kodu", "fiyat"):
+        assert alan in cikti
+    assert "ÜRÜN ADI" in cikti
+
+
+def test_basliklar_taninmayan_dosyada_hata_verir(ortam, capsys, tmp_path):
+    yabanci = _liste_yaz(tmp_path / "yabanci.xlsx",
+                         ["KOLON A", "KOLON B", "KOLON C"], [["x", "y", "z"]])
+
+    kod = karsilastir.main(["--a", str(yabanci), "--b", str(ortam["b"]),
+                            "--out", str(ortam["out"]), "--basliklar"])
+    cikti = capsys.readouterr().out
+
+    assert kod == 1, "eslesme kurulamadiysa sifir donmemeli"
+    assert "config.yaml" in cikti, "cozumun nerede oldugu yazmali"
+
+
+def test_basliklar_eksik_zorunlu_alani_bildirir(ortam, capsys, tmp_path):
+    # Ad ve kod var, FIYAT yok.
+    eksik = _liste_yaz(tmp_path / "eksik.xlsx",
+                       ["ÜRÜN ADI", "ÜRÜN KODU", "KOLİ ADET"],
+                       [["Priz", "K1", 10]])
+
+    kod = karsilastir.main(["--a", str(eksik), "--b", str(ortam["b"]),
+                            "--out", str(ortam["out"]), "--basliklar"])
+    cikti = capsys.readouterr().out
+
+    assert kod == 1
+    assert "EKSIK ZORUNLU ALAN" in cikti and "fiyat" in cikti
+
+
+def test_iki_xlsx_ile_calisir(ortam, capsys):
+    """A ve B'nin ikisi de xlsx olabilir; B'nin csv olma zorunlulugu yok."""
+    kod = _kos(ortam, "--limit", "0")
+    capsys.readouterr()
+
+    assert kod == 0
+    assert str(ortam["a"]).endswith(".xlsx")
+    assert str(ortam["b"]).endswith(".xlsx")
+    assert load_workbook(ortam["out"]).active.max_row == 11
+
+
 def test_cikti_dosyasi_yaziliyor(ortam, capsys):
     _kos(ortam, "--limit", "5")
     capsys.readouterr()

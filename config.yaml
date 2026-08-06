@@ -15,11 +15,14 @@ kolonlar:
     seri:          ["seri", "seri adı"]
     bolum:         ["bolum", "bölüm"]
     uretim_kodu:   ["ÜRETİM KODU", "üretim kodu"]
-    urun_kodu:     ["ÜRÜN KODU", "ürün kodu", "stok kodu", "referans_no", "referans no", "referans"]
+    urun_kodu:     ["ÜRÜN KODU", "ürün kodu", "stok kodu", "malzeme kodu",
+                    "referans_no", "referans no", "referans", "kod"]
     # B listesinde referanslar sablonlu basiliyor (0140XX00-Y50101); acilmis
     # hali urun_kodu'na, basili hali buraya gider. A listesinde karsiligi yok.
     referans_sablon: ["referans_sablon"]
-    urun_adi:      ["ÜRÜN ADI", "ürün adı", "urun_adi", "açıklama", "ürün adı (tuş/kapak + mekanizma)"]
+    urun_adi:      ["ÜRÜN ADI", "ürün adı", "urun_adi", "açıklama",
+                    "malzeme adı", "ürün tanımı", "malzeme tanımı", "stok adı",
+                    "ürün adı (tuş/kapak + mekanizma)"]
     renk:          ["renk"]
     adet_barkodu:  ["ADET BARKODU", "adet barkodu", "barkod"]
     poset_barkodu: ["POŞET BARKODU", "poşet barkodu"]
@@ -28,7 +31,8 @@ kolonlar:
     poset_adet:    ["POŞET ADET", "poşet adet"]
     kutu_adet:     ["KUTU ADET", "kutu adet", "kutu_adet", "kutu adeti", "kutu (adet)"]
     koli_adet:     ["KOLİ ADET", "koli adet", "koli_adet", "koli adeti", "koli (adet)"]
-    fiyat:         ["fiyat", "liste fiyatı", "liste fiyatı (tl)"]
+    fiyat:         ["fiyat", "liste fiyatı", "liste fiyatı (tl)",
+                    "satış fiyatı", "birim fiyat", "birim fiyatı", "tutar"]
     kaynak_sayfa:  ["sayfa"]
     ek_alanlar:    ["ek_alanlar", "ek alanlar"]
 

@@ -32,7 +32,8 @@ if str(PROJE_KOKU) not in sys.path:
 from src.config import bolum, env_yukle, load_config          # noqa: E402
 from src.export import write_xlsx                             # noqa: E402
 from src.io_excel import (                                    # noqa: E402
-    KaynakDosyaHatasi, KolonAyarlari, read_price_list, sorun_ozeti)
+    KaynakDosyaHatasi, KolonAyarlari, inspect_columns, read_price_list,
+    sorun_ozeti)
 from src.pipeline import Ozet, run, yeniden_dene              # noqa: E402
 
 VARSAYILAN_LIMIT = 50
@@ -47,9 +48,14 @@ def _a_listesini_bul(verilen: Path | None) -> Path:
         return verilen
     bulunan = sorted((PROJE_KOKU / "data" / "raw").glob("*.xlsx"))
     if len(bulunan) != 1:
+        adlar = "\n".join(f"    {y.name}" for y in bulunan) or "    (hic yok)"
         raise SystemExit(
             f"data/raw icinde tam olarak 1 xlsx bekleniyordu, {len(bulunan)} "
-            f"bulundu. --a ile acikca belirtin.")
+            f"bulundu:\n{adlar}\n"
+            f"  Hangisinin A hangisinin B oldugunu kod bilemez; ikisini de\n"
+            f"  acikca verin:  --a \"...\" --b \"...\"\n"
+            f"  (Urun sayisi FAZLA olan A olmali: her A urunu icin B'de\n"
+            f"   karsilik aranir, A'da olmayan urun ciktida hic gorunmez.)")
     return bulunan[0]
 
 
@@ -70,6 +76,49 @@ def _kodlari_oku(yol: Path) -> set[str]:
             f"--kodlar dosyasinda kod sutunu bulunamadi: {basliklar}")
     return {str(ws.cell(r, sutun).value) for r in range(2, ws.max_row + 1)
             if ws.cell(r, sutun).value is not None}
+
+
+ZORUNLU_ALANLAR = ("urun_adi", "urun_kodu", "fiyat")
+
+
+def _basliklari_goster(yol: Path, ayarlar: KolonAyarlari, etiket: str) -> bool:
+    """Hangi sutunun neye eslestigini basar. API'ye CIKMAZ, para harcamaz.
+
+    Yeni bir sirketin listesi geldiginde ilk is budur: config.yaml'daki
+    esanlamli listesi bu dosyanin basliklarini taniyor mu? Tanimiyorsa
+    kosmadan once burada gorulur.
+
+    Doner: zorunlu alanlarin hepsi eslesti mi.
+    """
+    _yaz(f"--- {etiket}: {yol.name}")
+    try:
+        esleme = inspect_columns(yol, ayarlar)
+    except KaynakDosyaHatasi as hata:
+        _yaz(f"    HATA: {hata}")
+        return False
+
+    _yaz(f"    baslik satiri: {esleme.baslik_satiri + 1}"
+         f"   ({esleme.eslesen_sayisi} sutun eslesti)")
+    if esleme.fiyat_donem:
+        _yaz(f"    fiyat donemi : {esleme.fiyat_donem}")
+
+    for alan in sorted(esleme.alanlar):
+        indeks = esleme.alanlar[alan]
+        isaret = " *" if alan in ZORUNLU_ALANLAR else ""
+        _yaz(f"      {alan:<16s} <- {esleme.ham_basliklar[indeks]!r}{isaret}")
+
+    eksik = [a for a in ZORUNLU_ALANLAR if a not in esleme.alanlar]
+    if eksik:
+        _yaz(f"    EKSIK ZORUNLU ALAN: {', '.join(eksik)}")
+        if esleme.eslesmeyen:
+            _yaz(f"    Eslesmeyen basliklar: "
+                 f"{', '.join(repr(b) for b in esleme.eslesmeyen)}")
+        _yaz(f"    Cozum: config.yaml -> kolonlar.esanlamlilar altinda ilgili")
+        _yaz(f"    alanin listesine bu dosyadaki basligi ekleyin.")
+    elif esleme.eslesmeyen:
+        _yaz(f"    (kullanilmayan sutun: "
+             f"{', '.join(repr(b) for b in esleme.eslesmeyen)})")
+    return not eksik
 
 
 def _listeyi_oku(yol: Path, ayarlar: KolonAyarlari, etiket: str):
@@ -157,6 +206,10 @@ def main(argv=None) -> int:
                          "(orn. data/labeled/gold_v1.xlsx). --limit'ten once "
                          "uygulanir; olcum kosusu icin.")
     ap.add_argument("--config", type=Path, default=None, help="config.yaml yolu")
+    ap.add_argument("--basliklar", action="store_true",
+                    help="sadece sutun eslemesini goster ve cik. API'ye "
+                         "cikmaz, para harcamaz. Yeni bir sirket listesinde "
+                         "ONCE bunu calistirin.")
     args = ap.parse_args(argv)
 
     for akis in (sys.stdout, sys.stderr):
@@ -174,7 +227,23 @@ def main(argv=None) -> int:
 
     a_yolu = _a_listesini_bul(args.a)
     if not args.b.is_file():
-        raise SystemExit(f"B listesi bulunamadi: {args.b}")
+        raise SystemExit(
+            f"B listesi bulunamadi: {args.b}\n"
+            f"  --b ile acikca belirtin (xlsx, xlsm ya da csv olabilir).")
+
+    if args.basliklar:
+        _yaz("Kolon eslemesi (dosyalar okunmuyor, API'ye cikilmiyor):\n")
+        a_tamam = _basliklari_goster(a_yolu, ayarlar, "A")
+        _yaz()
+        b_tamam = _basliklari_goster(args.b, ayarlar, "B")
+        _yaz()
+        if a_tamam and b_tamam:
+            _yaz("Iki taraf da hazir. Simdi kucuk bir kosu deneyin:")
+            _yaz(f"  scripts/karsilastir.py --a \"{a_yolu}\" "
+                 f"--b \"{args.b}\" --limit 50")
+            return 0
+        _yaz("config.yaml duzeltilmeden kosu yapilamaz.")
+        return 1
 
     try:
         a_satirlar = _listeyi_oku(a_yolu, ayarlar, "A")
