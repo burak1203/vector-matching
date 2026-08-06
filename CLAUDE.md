@@ -48,15 +48,61 @@ Notlar:
 Sıra bu. Aşamaların rolleri farklıdır, skorları toplayıp ortalama alınmaz.
 
 1. **Normalizasyon** — deterministik, her şeyden önce.
-2. **Blocking** — aşağıdaki anahtara göre blokla, sadece aynı blok içinde ürün
-   karşılaştır. Çapraz tüm-tüm karşılaştırma yasak.
-3. **Alias lookup** — kalıcı `alias → kanonik ürün` tablosuna bak. Bulunan satır
-   modele hiç gitmez.
-4. **Aday çekme (recall)** — embedding, blok içinden top-5.
-5. **Sıralama (precision)** — adaylara fuzzy (`token_set_ratio`).
-6. **Veto** — aşağıdaki nitelik kuralları. Skor ne olursa olsun kesip atar.
-7. **Sınıflandırma** — yeşil / sarı / kırmızı.
-8. **İnsan onayı** → onaylanan her eşleşme alias tablosuna yazılır.
+2. **Aday çekme** — embedding, cosine, **top-10**. Blocking yok: her A ürünü
+   B'nin tamamıyla karşılaştırılır, aday havuzu önceden daraltılmaz.
+3. **Fuzzy skor** — top-10 adaya fuzzy skoru eklenir. Bu skor tek başına karar
+   vermez; LLM'e giden bağlamın bir parçasıdır.
+4. **LLM kararı** — **bir A ürünü + 10 adayın tamamı TEK istekte** gider. Model
+   adaylar arasından birini seçer ya da "hiçbiri" der. Aday başına ayrı istek
+   atılmaz: 1341 satırlık liste için 13410 değil **1341 çağrı**. Model
+   adayları birbiriyle karşılaştırarak seçtiği için bu hem daha ucuz hem daha
+   doğru. Sayı/birim uyuşmazlığı, adet sıfatı, seri/renk ayrımı gibi sektörel
+   kurallar **kodda yazılmaz** — bu bilgi prompt'a konur, karar modele sorulur.
+5. **Sınıflandırma** — LLM kararına göre yeşil / sarı / kırmızı; gerekçe
+   LLM'den gelir ve satırda görünür.
+6. **İnsan onayı**.
+
+### Bu sürümde OLMAYANLAR (bilinçli karar, kalıcı değil)
+
+- **`attributes.py` iptal.** Sayı/adet/seri çıkarımı ve "veto kuralları" ayrı
+  bir modülde kural olarak yazılmıyor. Bu bilgi ham haliyle (ürün adları,
+  fiyatlar, skorlar) LLM'e veriliyor, karar orada veriliyor.
+- **Blocking yok.** Kademeli filtre yok: fuzzy ve embedding **her satırda**
+  çalışır, aday havuzu bloğa göre önceden daraltılmaz.
+- **Eşik taraması yok.** Sınıflandırma sabit bir sayısal eşiğe değil LLM
+  kararına dayanır; `config.yaml`'daki `esikler` bölümü bu sürümde kullanılmıyor.
+- **Alias tablosu yok bu sürümde.**
+
+Bunların hiçbiri "asla eklenmeyecek" demek değil — sadece şu an mimarinin
+parçası değiller. Eklenmeleri gerekirse önce bu dosya güncellenir.
+
+### Neden bu mimariye geçildi (ölçülmüş bulgular)
+
+Önceki mimari (blocking + fuzzy `token_set_ratio` + sabit eşik + kural tabanlı
+veto) `eval/` altında elle etiketlenmiş 150 ürünlük sette ölçüldü. Üç bulgu bu
+geçişi zorunlu kıldı:
+
+- **`token_set_ratio` ile precision=1.0 kısıtı altında yeşil bant kurulamadı**
+  (en iyi kesim noktasında precision **0.27**) — fuzzy skoru tek başına
+  doğru/yanlış ayrımını taşıyamıyor, skor = 100 olan satırların çoğu yanlış
+  eşleşmeydi.
+- **Fuzzy top-3 aday üretiminde recall %38.7'de kaldı** (150 üründen 92'sinde
+  doğru aday üç adayın hiçbirinde gelmedi) — dar aday listesi ve blocking
+  darboğazdı, sonraki hiçbir aşama (skor, eşik, veto) bunu telafi edemiyordu.
+- **İki kataloğun isim uzayları örtüşmüyor.** B havuzunda 3771 isimli satır
+  sadece 329 benzersiz normalize ada indi; seri adları iki listede ortak bir
+  uzay kurmuyor (A: `MULTİMA BEYAZ`, `3800 SERİSİ`; B: `AMBIANCE`, `EQONA
+  NOBLE` — kesişim yok), aynı 56 ürün A'nın kendi içinde bile iki farklı seri
+  adı altında tekrarlıyor. Sabit kurallarla (veto, eşik) yakalanamayan,
+  bağlama duyarlı bir eşleştirme sorunu.
+
+Bu üç bulgu sırasıyla: (a) aday havuzunu daraltan blocking'i kaldırma,
+(b) aday sayısını top-5'ten top-10'a çıkarma, (c) sabit kural/eşik yerine
+LLM muhakemesi kullanma kararlarını doğurdu.
+
+Fuzzy taban çizgisi ölçüm araçları (`eval/evaluate.py`,
+`scripts/etiket_adaylari.py`, ilgili testler) bu bulguları üretti ve görevini
+tamamladı; `archive-fuzzy-1` branch'inde duruyor, `main`'den çıkarıldı.
 
 ### Normalizasyon (zorunlu)
 
@@ -77,53 +123,6 @@ def norm(s: str) -> str:
 
 Hem fuzzy hem embedding **normalize edilmiş** metinle çalışır. "Embedding zaten
 ışıklı/isikli farkını yutar" varsayımına güvenilmez.
-
-### Blocking anahtarı
-
-Blocking anahtarı **seri adı değildir**. Anahtar, her iki taraftan da çıkarılan
-**(işlev, renk)** çiftidir. Seri adı eşleştirmeye girmez, satırda yalnızca bilgi
-olarak taşınır ve insana gösterilir.
-
-Gerekçe — seri adları iki listede ortak bir uzay oluşturmuyor:
-
-- A'da seri, grup adında ve üretim kodunda: `MULTİMA BEYAZ`, `ARAS METALİK MOCHA`,
-  `3800 SERİSİ`. B'de sayfa etiketinde: `AMBIANCE`, `AMAZON`, `NEMLİYER`, `EQONA NOBLE`.
-  Kesişim yok. `3800 SERİSİ` şirket içi bir numaradır; karşılığı hiçbir listede yok.
-- Aynı seri iki listede farklı adlandırılıyor, hatta A'nın kendi içinde bile aynı
-  ürün seti iki seri adı altında tekrarlıyor (`ARAS BEYAZ` ile `MULTİMA BEYAZ`
-  aynı 56 ürün adını taşıyor). Seriye göre bloklamak bu ikisini birbirinden
-  ayırır — oysa karşı taraftaki tek bir beyaz seriyle ikisi de eşleşmeli.
-- Renk seriden ayrı bir eksen. A'da 580 satırda grup adında, 357 satırda ürün
-  adının içinde, 404 satırda hiç yok. B'de ürün adında neredeyse hiç yok; referans
-  numarasındaki renk kodundan (`XX`) geliyor.
-
-**İşlev** = ürün adından seri, renk ve nitelik sıfatları ayrıldıktan sonra kalan
-çekirdek (`anahtar`, `komütatör`, `vavien`, `topraklı priz`, `tekli çerçeve`).
-**Renk** = addan ve gruptan/koddan çıkarılıp tek alanda birleştirilen değer.
-
-İki taraftan biri rengi belirtmiyorsa bu **çelişki değil eksik bilgidir**; blok
-dışı bırakmaz, sarıya çeker (bkz. veto kuralları).
-
-Blocking'in çıktısı yine insana onaylatılır; ama onaylanan şey seri eşlemesi
-değil, (işlev, renk) bloklarının kapsamıdır.
-
-### Veto kuralları (skoru ezer)
-
-Embedding semantik yakınlık ölçer, kimlik değil. Ayrımı yapan şey tam da onun
-önemsizleştirdiği şeydir:
-
-- **Sayı + birim**: iki taraftan çıkarılan sayı kümesi farklıysa → eşleşme yok.
-  (`15 mt` ≠ `20 mt`, `16 a` ≠ `20 a`, `2x1.5` ≠ `3x1.5`)
-- **Adet sıfatı**: tekli/ikili/üçlü/dörtlü/beşli → 1/2/3/4/5'e çevrilir, farklıysa → eşleşme yok.
-- **Seri + renk** (`MULTİMA BEYAZ`) ayrı alan olarak taşınır, isim metnine karıştırılmaz.
-
-Veto tetiklendiğinde satır sessizce silinmez; "veto: sayı uyuşmazlığı" gerekçesiyle
-kırmızıya düşer.
-
-### Eşikler
-
-`%90 / %70` gibi sayılar **uydurulmaz**. `data/labeled/` içindeki elle etiketlenmiş
-sette precision/recall ölçülüp oradan seçilir. Eşikler config'de durur, koda gömülmez.
 
 ## Mimari kararlar
 
@@ -146,12 +145,32 @@ Gereksiz altyapı önerme. Bir bileşen ekleniyorsa gerekçesi ölçülmüş bir
 - Batch halinde çağır, tek tek değil. Rate limit ve hata durumunda retry + backoff.
 - API anahtarı `.env`'den okunur, koda veya repoya asla yazılmaz.
 
-### Alias tablosu — ürünün asıl değeri
+### LLM kararı
 
-Onaylanan her eşleşme kalıcı `alias → kanonik ürün` tablosuna yazılır. Sonraki dönem
-listesi geldiğinde çoğu satır bu tablodan eşleşir, insan sadece yeni ürünlere bakar.
-**İkinci çalıştırmada iş yükü belirgin şekilde düşmüyorsa mimari yanlış kurulmuştur.**
-Satılabilir olan kısım algoritma değil, biriken bu sözlüktür.
+- Aynı kural embedding'de olduğu gibi: sağlayıcı arkasında ince bir arayüz
+  olsun, model/sağlayıcı değişebilsin. API anahtarı yine `.env`'den okunur.
+- **İstek birimi = bir A ürünü.** 10 aday tek prompt'ta listelenir, model
+  indeks döndürür ya da `null` ("hiçbiri").
+- Ucuz/hızlı sınıf model yeter; model adı `config.yaml`'dan gelir, koda gömülmez.
+- `temperature 0`, JSON dışında çıktı yasak. Dönüş şeması:
+  `{"secim": int|null, "guven": "yuksek|orta|dusuk", "gerekce": str}`
+- **Cache zorunlu**, embedding'deki gibi: anahtar
+  `sha256(PROMPT_SURUMU + model + a_urun + aday_listesi)`. `PROMPT_SURUMU`
+  kodda sabit durur; prompt değişince cache kendiliğinden düşer.
+- Her karar **gerekçesiyle** gelir; gerekçesiz "eşleşir/eşleşmez" kabul
+  edilmez — `export.py` gerekçe sütununu boş bırakamaz.
+- "Hiçbiri" beklenen ve sık bir cevaptır. İki katalog büyük ölçüde örtüşmüyor
+  (bkz. ölçülmüş bulgular); prompt zorlama eşleştirmeyi açıkça yasaklar.
+- Maliyet ve model/prompt seçimi henüz ölçülmedi; "Ölçüm protokolü"
+  bölümünün kapsamına girer, sayı olmadan karara bağlanmaz.
+
+### Alias tablosu — bu sürümde yok, hedef değişmedi
+
+Kalıcı `alias → kanonik ürün` tablosu **bu sürümde yok** (bkz. "Bu sürümde
+OLMAYANLAR"). Ama nihai hedef değişmedi: onaylanan her eşleşme kalıcı bir
+tabloya yazılıp sonraki dönemde modele hiç gitmemeli. **İkinci çalıştırmada
+iş yükü belirgin şekilde düşmüyorsa mimari yanlış kurulmuştur.** Satılabilir
+olan kısım algoritma değil, biriken bu sözlüktür — eklenmesi zaman meselesi.
 
 ## Dizin yapısı
 
@@ -161,42 +180,56 @@ Satılabilir olan kısım algoritma değil, biriken bu sözlüktür.
 ├── requirements.in        # çalışma zamanı; .txt buradan üretilir
 ├── requirements-dev.in    # pdfplumber, pytest (src/ bunlara bağımlı değil)
 ├── .env.example
-├── config.yaml            # eşikler, model adı, sütun eşlemeleri, sözlükler
+├── config.yaml            # sütun eşlemeleri, sözlükler, embedding/LLM model adı
 ├── data/
 │   ├── raw/               # gelen xlsx/pdf/csv'ler (repoya girmez)
-│   ├── labeled/           # elle etiketli eval seti
-│   └── cache/             # embedding cache + alias db (sqlite)
-├── scripts/               # tek seferlik dönüştürmeler; src/ bunları import etmez
-│   └── pdf_to_csv.py      # B şirketi PDF fiyat listesi → csv
+│   ├── labeled/           # elle etiketli eval seti (repoda)
+│   └── cache/             # embedding + LLM cache (sqlite)
+├── scripts/               # src/ bunları import etmez
+│   ├── pdf_to_csv.py      # B şirketi PDF fiyat listesi → csv (tek seferlik)
+│   └── karsilastir.py     # GİRİŞ NOKTASI: iki listeyi karşılaştır → xlsx
 ├── tests/
+│   └── sahte.py           # sahte embed/LLM sağlayıcıları; test API'ye çıkmaz
 ├── src/
-│   ├── config.py          # config.yaml okuma (birden fazla modül kullanıyor)
+│   ├── config.py          # config.yaml + .env okuma
 │   ├── io_excel.py        # okuma (xlsx+csv) + kolon eşleme + fiyat tespiti
 │   ├── normalize.py
-│   ├── attributes.py      # sayı/adet/seri çıkarımı + veto
-│   ├── blocking.py        # ürün grubu eşleme
-│   ├── embed.py           # API + cache + batch
-│   ├── fuzzy.py
-│   ├── aliases.py         # kalıcı alias tablosu
-│   ├── pipeline.py        # orkestrasyon + sınıflandırma
+│   ├── embed.py           # embedding API + cache + batch
+│   ├── fuzzy.py           # score(a, b) -> float   (token_sort_ratio)
+│   ├── llm.py             # A ürünü + adaylar -> seçim + güven + gerekçe
+│   ├── pipeline.py        # orkestrasyon: embed -> fuzzy -> LLM -> sınıflandırma
 │   └── export.py          # renklendirilmiş xlsx çıktısı
 ├── app/
-│   └── streamlit_app.py
-└── eval/
-    └── evaluate.py        # precision/recall, eşik seçimi
+│   └── streamlit_app.py   # henüz yazılmadı
+└── eval/                  # bu sürümde boş; fuzzy taban çizgisi araçları
+                            # archive-fuzzy-1 branch'inde
 ```
+
+`attributes.py`, `blocking.py`, `aliases.py` bu sürümde yok (bkz. "Bu sürümde
+OLMAYANLAR").
+
+### Çalıştırma
+
+```
+venv\Scripts\python scripts/karsilastir.py             # ilk 50 A ürünü
+venv\Scripts\python scripts/karsilastir.py --limit 0   # TAM KOŞU
+```
+
+`--limit` varsayılanı 50'dir ve bilinçlidir: her A ürünü bir LLM çağrısıdır,
+tam liste 1341 çağrı eder. Önce küçük bir örnekte çıktı gözle kontrol edilir;
+tam koşu **açıkça** istenmelidir.
 
 ## Çıktı
 
 `export.py` renklendirilmiş `.xlsx` üretir:
 
-- **Yeşil**: yüksek güven, "Tüm Yeşilleri Onayla" ile toplu geçilir.
-- **Sarı**: şüpheli, tek tek bakılır.
-- **Kırmızı**: eşleşme yok veya veto yedi. Gerekçe sütununda sebep yazar.
+- **Yeşil**: LLM yüksek güvenle eşleşti dedi, "Tüm Yeşilleri Onayla" ile toplu geçilir.
+- **Sarı**: LLM şüpheli/emin değil dedi, tek tek bakılır.
+- **Kırmızı**: LLM eşleşme yok dedi. Gerekçe sütununda LLM'in verdiği sebep yazar.
 
 Her satırda: iki tarafın ürün adı, kodları, fiyatları, skorlar (fuzzy/vektör ayrı ayrı),
-gerekçe, ve kullanıcının dolduracağı **KARAR** sütunu. Doldurulmuş dosya geri yüklenip
-alias tablosuna işlenir.
+LLM gerekçesi, ve kullanıcının dolduracağı **KARAR** sütunu. Doldurulmuş dosya geri
+yüklenir; alias tablosu eklenene kadar bu geri yükleme sadece kayıt amaçlıdır.
 
 ## Kod konvansiyonları
 
@@ -209,9 +242,12 @@ alias tablosuna işlenir.
 
 ## Ölçüm protokolü
 
-Bir iyileştirme "işe yaradı" denmeden önce `eval/evaluate.py` üzerinde ölçülür.
-Referans koşular: sadece fuzzy / sadece embedding / hibrit. Embedding'in getirdiği
-kazanç ölçülemiyorsa pipeline'dan çıkarılır — ideoloji değil, sayı karar verir.
+Bir iyileştirme "işe yaradı" denmeden önce ölçülür — ideoloji değil, sayı karar
+verir. Bu ilke değişmedi; `eval/` bu sürümde boş çünkü fuzzy taban çizgisi
+ölçümü görevini tamamladı (yukarıdaki "Neden bu mimariye geçildi"). LLM
+kararının kalitesi ölçülmeye başlandığında `eval/` yeniden doldurulur: elle
+etiketlenmiş sette LLM kararı insan kararıyla karşılaştırılır, LLM maliyeti
+(token/istek) ve gecikmesi de ayrıca raporlanır.
 
 ## İş bölümü
 
