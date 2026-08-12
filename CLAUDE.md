@@ -164,6 +164,32 @@ Gereksiz altyapı önerme. Bir bileşen ekleniyorsa gerekçesi ölçülmüş bir
 - Maliyet ve model/prompt seçimi henüz ölçülmedi; "Ölçüm protokolü"
   bölümünün kapsamına girer, sayı olmadan karara bağlanmaz.
 
+### Çok şirket: çapa modeli
+
+İkiden fazla şirket **çapa modeliyle** karşılaştırılır: `sirketler.yaml`'da
+tam olarak bir şirket `capa: true` olur, diğerleri çapaya karşı **ayrı ayrı**
+koşulur. Tüm ikili karşılaştırma yok (N şirket = N-1 koşu, N·(N-1)/2 değil).
+
+- Her şirketin **kendi koşusu, kendi çıktı dosyası** vardır
+  (`data/output/<kod>.xlsx`). Bir şirketin sonucu başka şirketin sütununa
+  kopyalanmaz; "A≈B ve B≈C ise A≈C" çıkarımı yapılmaz.
+- `scripts/birlestir.py` şirket çıktılarını çapa ürününe göre tek geniş
+  tabloda birleştirir (`data/output/karsilastirma.xlsx`). **Eşleştirme
+  yapmaz**, sadece birleştirir.
+- Çapa değiştirmek ucuz değildir: çıktının omurgası ve `gold_v1` eval seti
+  çapa ürün kodlarına bağlıdır.
+- Şirkete özel sütun başlıkları `sirketler.yaml` → `kolonlar` ile verilir;
+  `config.yaml`'daki genel eşanlamlı listesini o şirket ve o alan için **ezer**.
+
+### Dilimleme (ölçek)
+
+A listesi `config.yaml` → `kosu.dilim` (varsayılan 500) boyutunda parçalar
+halinde işlenir: her dilim için embed → cosine → aday → LLM → **ara kayıt**,
+sonra sonraki dilim. Sebep: 10 bin ürünlük listede tek cosine matrisi RAM'i
+şişirir ve süreç ortada ölürse hiçbir şey yazılmamış olur. Dilimleme sonucu
+değiştirmez — adaylar her zaman B havuzunun tamamından çekilir; çakışma
+koruması koşu sonunda tüm satırlar üzerinde bir kez daha çalışır.
+
 ### Alias tablosu — bu sürümde yok, hedef değişmedi
 
 Kalıcı `alias → kanonik ürün` tablosu **bu sürümde yok** (bkz. "Bu sürümde
@@ -181,17 +207,21 @@ olan kısım algoritma değil, biriken bu sözlüktür — eklenmesi zaman mesel
 ├── requirements-dev.in    # pdfplumber, pytest (src/ bunlara bağımlı değil)
 ├── .env.example
 ├── config.yaml            # sütun eşlemeleri, sözlükler, embedding/LLM model adı
+├── sirketler.yaml         # şirket tanımları + çapa seçimi (çapa modeli)
 ├── data/
 │   ├── raw/               # gelen xlsx/pdf/csv'ler (repoya girmez)
 │   ├── labeled/           # elle etiketli eval seti (repoda)
-│   └── cache/             # embedding + LLM cache (sqlite)
+│   ├── cache/             # embedding + LLM cache (sqlite)
+│   └── output/            # şirket başına çıktı + birleşik tablo (repoya girmez)
 ├── scripts/               # src/ bunları import etmez
 │   ├── pdf_to_csv.py      # B şirketi PDF fiyat listesi → csv (tek seferlik)
-│   └── karsilastir.py     # GİRİŞ NOKTASI: iki listeyi karşılaştır → xlsx
+│   ├── karsilastir.py     # GİRİŞ NOKTASI: şirket(ler)i çapaya karşı koş → xlsx
+│   └── birlestir.py       # şirket çıktılarını tek geniş tabloda birleştir
 ├── tests/
 │   └── sahte.py           # sahte embed/LLM sağlayıcıları; test API'ye çıkmaz
 ├── src/
 │   ├── config.py          # config.yaml + .env okuma
+│   ├── sirketler.py       # sirketler.yaml okuma + çapa doğrulama
 │   ├── io_excel.py        # okuma (xlsx+csv) + kolon eşleme + fiyat tespiti
 │   ├── normalize.py
 │   ├── embed.py           # embedding API + cache + batch
@@ -211,9 +241,14 @@ OLMAYANLAR").
 ### Çalıştırma
 
 ```
-venv\Scripts\python scripts/karsilastir.py             # ilk 50 A ürünü
-venv\Scripts\python scripts/karsilastir.py --limit 0   # TAM KOŞU
+venv\Scripts\python scripts/karsilastir.py                    # ilk 50 A ürünü
+venv\Scripts\python scripts/karsilastir.py --sirket gunsan    # tek şirket
+venv\Scripts\python scripts/karsilastir.py --limit 0          # TAM KOŞU
+venv\Scripts\python scripts/birlestir.py                      # birleşik tablo
 ```
+
+`--sirket` verilmezse çapa dışındaki **bütün** şirketler sırayla koşulur;
+her biri kendi dosyasına yazar.
 
 `--limit` varsayılanı 50'dir ve bilinçlidir: her A ürünü bir LLM çağrısıdır,
 tam liste 1341 çağrı eder. Önce küçük bir örnekte çıktı gözle kontrol edilir;
