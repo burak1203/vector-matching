@@ -88,7 +88,24 @@ normalizasyon:
 # ---------------------------------------------------------------------------
 embedding:
   saglayici: "openai"          # openai | gemini
+  # Gemini'de gecerli embedding modelleri (v1beta, ListModels ciktisi):
+  #   gemini-embedding-001         <- GA, OLCULDU, burada kullanilan
+  #   gemini-embedding-2           <- OLCULDU, daha kotu (asagi bak)
+  #   gemini-embedding-2-preview   <- olculmedi
+  # "gemini-embedding-002" diye bir model YOK, 404 doner.
+  #
+  # Gold setinde (151 urun, ayni LLM, tek degisken embedding):
+  #                    recall  precision  YESIL precision  yesilde yanlis
+  #   openai 3-small    74.1%     81.1%        91.4%             3
+  #   gemini-001        77.6%     81.8%        94.9%             2   <- en iyi
+  #   gemini-2          70.7%     87.2%        92.1%             3
+  # gemini-2 daha temkinli: daha az eslesme onerdi (TP 45->41), precision'i
+  # yukseldi ama ASIL SAYI olan yesil precision dustu ve "Isikli Light
+  # Anahtar -> Isikli Anahtar" kesin yanlisi sarida iken YESILE cikti.
   model: "text-embedding-3-small"
+  # Onceki taban: openai / text-embedding-3-small. Cache anahtari
+  # sha256(model + metin) oldugu icin iki modelin vektorleri ayni sqlite'ta
+  # cakismadan durur - geri donulurse yeniden embed edilmez.
 
 # ---------------------------------------------------------------------------
 # LLM karari  (src/llm.py)  - hangi aday dogru, yoksa hicbiri mi
@@ -100,8 +117,36 @@ llm:
   # Ucuz/hizli sinif model yeter; karar 10 kisa satir arasindan secim yapmak.
   # Degistirilecekse once olculur (CLAUDE.md "Olcum protokolu").
   model: "gpt-4o-mini"
+  # Denendi, OLCULEMEDI: gemini / "gemini-3-flash-preview"
+  # ("gemini-3-flash" diye stabil bir ad yok, ListModels karsiligi bu.)
+  # Ucretsiz katmanda GUNDE 20 istek sinirli
+  # (GenerateRequestsPerDayPerProjectPerModel-FreeTier). 151 cagrilik gold
+  # kosusunun 130'u 429 aldi. Gunluk limit beklemeyle asilamaz; bu modelin
+  # olculmesi Gemini tarafinda faturalandirma acilmasini gerektirir.
   aday_sayisi: 10              # LLM'e sunulan aday sayisi (cosine top-N)
   paralel_istek: 10            # es zamanli HTTP istegi
+
+# ---------------------------------------------------------------------------
+# Kosu  (scripts/karsilastir.py)  - olcek
+# ---------------------------------------------------------------------------
+kosu:
+  # A listesi bu boyutta DILIMLER halinde islenir. Her dilim icin sirayla:
+  # embed -> cosine -> aday -> LLM -> ARA KAYIT, sonra sonraki dilim.
+  #
+  # Iki sebep:
+  #   RAM   - cosine matrisi (A x B havuzu) tek parcada tutuluyor. 10 bin
+  #           urunluk bir A listesi ve genis bir B havuzunda bu matris
+  #           gereksiz yere buyur; dilim onu sabit tutar.
+  #   KAYIP - surec ortada olurse (kota, ag, elektrik) o ana kadar biten
+  #           dilimler cikti dosyasina YAZILMIS olur. Embedding ve LLM
+  #           cache'i de dolu kalir, tekrar kosu bastan para harcamaz.
+  #
+  # Dilimleme sonucu DEGISTIRMEZ: adaylar B havuzunun tamamindan cekilir,
+  # dilim sadece A tarafini boler. Dilimler arasi cakisma korumasi kosu
+  # sonunda tum satirlar uzerinde bir kez daha calisir.
+  #
+  # 0 verilirse dilimleme kapanir (liste tek parca islenir).
+  dilim: 500
 
 # ---------------------------------------------------------------------------
 # Korumalar  (src/pipeline.py)  - deterministik, LLM'e sorulmaz
