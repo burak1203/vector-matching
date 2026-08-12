@@ -10,5 +10,8 @@ data/cache/
 # Eslestirme ciktisi: data/raw'daki fiyat listelerinden turer, ayni sebeple
 # repoya girmez. (data/labeled/ ise BILEREK repoda - eval seti.)
 data/*.xlsx
+# Cok sirketli kosu: her sirket kendi dosyasina yazar, birlestir.py de
+# karsilastirma.xlsx uretir. Hepsi turetilmis veri.
+data/output/
 
 .env

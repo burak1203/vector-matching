@@ -1,0 +1,50 @@
+# Karsilastirmaya giren sirketler.  (src/sirketler.py okur ve dogrular)
+#
+# CAPA MODELI
+# -----------
+# Tam olarak BIR sirket "capa: true" olmalidir. Capa referans katalogtur:
+# cikti tablosunun satirlari capa urunleridir, digerleri capaya karsi AYRI
+# AYRI kosulur. Tum ikili karsilastirma yapilmaz - 5 sirket 10 degil 4 kosu
+# eder ve her sirketin sonucu kendi dosyasina yazilir.
+#
+# Capa hangisi olmali: kataloglarin en genisi ve en istikrarlisi. Capada
+# olmayan urun ciktinin hicbir yerinde gorunmez. Capayi degistirmek ucuz bir
+# karar DEGILDIR - data/labeled/gold_v1.xlsx capa urun kodlarina bagli.
+#
+# ALANLAR
+#   kod      zorunlu. Cikti dosyasinin adi olur: data/output/<kod>.xlsx
+#            Sadece harf, rakam, "_" ve "-".
+#   ad       zorunlu. Insana gorunen ad; birlestirilmis tabloda sutun basligi.
+#   dosya    zorunlu. Fiyat listesi (.xlsx / .xlsm / .csv). Goreli yol bu
+#            dosyanin bulundugu dizine gore cozulur.
+#   capa     true/false. Tam olarak birinde true.
+#   kolonlar istege bagli. config.yaml -> kolonlar.esanlamlilar listesini
+#            SADECE bu sirket icin ve SADECE yazilan alanlar icin EZER
+#            (birlestirmez). Bir dosyada hem "ÜRÜN ADI" hem "MALZEME ADI"
+#            varken hangisinin gecerli oldugunu soylemenin yolu budur.
+#
+# Yeni sirket eklerken sirasiyla:
+#   1) dosyayi data/raw/ altina koyun (bu klasor .gitignore'da)
+#   2) buraya bir kayit ekleyin
+#   3) scripts/karsilastir.py --sirket <kod> --basliklar    <- API'ye cikmaz
+#      sutunlar dogru eslesmiyorsa config.yaml'i ya da buradaki "kolonlar"i
+#      duzeltin, tekrar bakin
+#   4) scripts/karsilastir.py --sirket <kod> --limit 50     <- kucuk kosu
+#   5) scripts/karsilastir.py --sirket <kod> --limit 0      <- tam kosu
+
+sirketler:
+  - kod: firma_a
+    ad: "Ana Şirket"       # <- DÜZELTİLDİ: Tabloda görünecek gerçek ad.
+    dosya: "data/raw/2026-1 FİYAT LİSTESİ (2).xlsx"
+    capa: true
+
+  - kod: firma_b
+    ad: "Günsan"
+    # PDF'ten uretildi: scripts/pdf_to_csv.py
+    dosya: "data/raw/gunsan_2026_2.csv"
+    capa: false            # <- EKLENDİ: Yapısal bütünlük için.
+
+  - kod: firma_c
+    ad: "Depa Seldur"      # <- DÜZELTİLDİ: Başlıkta düzgün görünmesi için.
+    dosya: "data/raw/depa-seldur-fiyat-listesi.xlsx"
+    capa: false
