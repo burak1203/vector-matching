@@ -107,24 +107,52 @@ class NormalizeSonucu:
 def _token_esle(
     s: str, tablo: Mapping[str, str]
 ) -> tuple[str, tuple[str, ...]]:
-    """Token bazli esleme. Degisiklikleri "eski -> yeni" olarak da dondurur.
+    """Token veya cok kelimeli phrase esleme.
 
-    Cok kelimeli degerler ("ara s." -> "ara sahali") desteklenir.
-    Token sinirinda calisir: "sonlu" icindeki "onlu" gibi parcalar eslesmez.
+    Mapping key'leri en uzun / en spesifik olandan en kisaya siralanir.
+    Boylece:
+
+        "isikli light anahtar"
+        "light anahtar"
+
+    birlikte varsa once uzun olan yakalanir.
+
+    Esleme token sinirlarinda yapilir; kelime icindeki parcalara dokunulmaz.
+    Tum replacement tek regex gecisinde yapildigi icin yeni uretilen metin
+    ayni turda tekrar map'e sokulmaz.
     """
     if not tablo or not s:
         return s, ()
 
-    cikti: list[str] = []
+    # En uzun / en spesifik phrase once.
+    anahtarlar = sorted(
+        tablo.keys(),
+        key=lambda k: (len(k.split()), len(k)),
+        reverse=True,
+    )
+
+    if not anahtarlar:
+        return s, ()
+
+    # Tek regex -> replacement'lar birbirini zincirleme tetiklemez.
+    desen = re.compile(
+        r"(?<![a-z0-9])("
+        + "|".join(re.escape(k) for k in anahtarlar)
+        + r")(?![a-z0-9])"
+    )
+
     degisiklikler: list[str] = []
-    for token in s.split():
-        yeni = tablo.get(token)
-        if yeni is None:
-            cikti.append(token)
-        else:
-            cikti.append(yeni)
-            degisiklikler.append(f"{token} -> {yeni}")
-    return " ".join(cikti), tuple(degisiklikler)
+
+    def degistir(eslesme: re.Match[str]) -> str:
+        eski = eslesme.group(1)
+        yeni = tablo[eski]
+        degisiklikler.append(f"{eski} -> {yeni}")
+        return yeni
+
+    sonuc = desen.sub(degistir, s)
+    sonuc = " ".join(sonuc.split())
+
+    return sonuc, tuple(degisiklikler)
 
 
 def expand_abbrev(s: str, sozlukler: Sozlukler) -> str:

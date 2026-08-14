@@ -52,37 +52,219 @@ kolonlar:
 # Normalizasyon sozlukleri  (src/normalize.py)
 # ---------------------------------------------------------------------------
 normalizasyon:
-  # Kisaltmalar. Ayni dosyanin ICINDE bile tutarsiz kullanilmislar; acilmazsa
-  # fuzzy skoru cokuyor. (A listesinde olculen: Şebeke 34 / Şbk 23 / Şeb. 4,
-  # Anahtarlı 45 / Anah. 1, Kablolu 23 / Kab. 4, Bloğu 3 / Blğ. 10)
+
+  # -------------------------------------------------------------------------
+  # TEXT REPLACEMENT MAP
+  #
+  # Uygulama mantigi:
+  # - Longest-match-first
+  # - En uzun / en spesifik phrase once
+  # - Daha kisa ve genel ifadeler sonra
+  #
+  # Kod tarafinda YAML sirasina guvenmek yerine yine de key uzunluguna gore
+  # descending sort etmek daha guvenlidir.
+  # -------------------------------------------------------------------------
   kisaltmalar:
-    "Şbk": "Şebeke"
-    "Şeb.": "Şebeke"
+
+    # =====================================================================
+    # COK UZUN / EN SPESIFIK PHRASE'LER
+    # =====================================================================
+
+    "3’lü Anahtarlı UPS Topraklı Priz": "3’lü Anahtarlı UPS Topraklı Grup Priz"
+    "4’lü Anahtarlı UPS Topraklı Priz": "4’lü Anahtarlı UPS Topraklı Grup Priz"
+    "6’lı Anahtarlı UPS Topraklı Priz": "6’lı Anahtarlı UPS Topraklı Grup Priz"
+
+    "5x63 A Seyyar Priz Pilotlu IP44": "5x63A Pilotlu Uzatma Prizi IP44"
+    "5x63 A Seyyar Priz Pilotlu IP67": "5x63A Pilotlu Uzatma Prizi IP67"
+
+    "3’lü Anahtarlı Topraklı Priz": "3’lü Anahtarlı Topraklı Grup Priz"
+    "4’lü Anahtarlı Topraklı Priz": "4’lü Anahtarlı Topraklı Grup Priz"
+    "6’lı Anahtarlı Topraklı Priz": "6’lı Anahtarlı Topraklı Grup Priz"
+
+    "Kapak Kablo Çıkış Kapağı": "Kablo Çıkış Kapağı"
+    "Plastik Siyah Kablo Bağı": "Plastik Kablo Bağı Siyah"
+
+    "5x63 A Seyyar Priz IP44": "5x63A Uzatma Prizi IP44"
+    "5x63 A Seyyar Priz IP67": "5x63A Uzatma Prizi IP67"
+
+    "Kapı Otomatiği Anahtarı": "Kapı Otomatiği"
+    "Sıva Üstü Montaj Kasası": "Sıva Üstü Kasa"
+
+    "3’lü UPS Topraklı Priz": "3’lü UPS Topraklı Grup Priz"
+    "4’lü UPS Topraklı Priz": "4’lü UPS Topraklı Grup Priz"
+    "6’lı UPS Topraklı Priz": "6’lı UPS Topraklı Grup Priz"
+
+    "USB Konnektör Şarjsız": "USB Data Prizi"
+
+
+    # =====================================================================
+    # CERCEVE / ANAHTAR / KAPAK PHRASE'LERI
+    # =====================================================================
+
+    "Dörtlü Dikey Çerçeve": "Dörtlü Çerçeve Dikey"
+    "Dörtlü Yatay Çerçeve": "Dörtlü Çerçeve Yatay"
+
+    "Işıklı Light Anahtar": "Işıklı Liht"
+
+    "Beşli Dikey Çerçeve": "Beşli Çerçeve Dikey"
+    "Beşli Yatay Çerçeve": "Beşli Çerçeve Yatay"
+
+    "İkili Dikey Çerçeve": "İkili Çerçeve Dikey"
+    "İkili Yatay Çerçeve": "İkili Çerçeve Yatay"
+
+    "Kapak Boşluk Kapağı": "Boşluk Kapağı"
+
+
+    # =====================================================================
+    # CEE SEYYAR / UZATMA PRIZ PHRASE'LERI
+    #
+    # Global "Seyyar Priz -> Uzatma Prizi" YOK.
+    # Yalniz modelin hata yaptigi CEE rating aileleri.
+    # =====================================================================
+
+    "3x16 A Seyyar Priz": "3x16A Uzatma Prizi"
+    "3x32 A Seyyar Priz": "3x32A Uzatma Prizi"
+
+    "4x16 A Seyyar Priz": "4x16A Uzatma Prizi"
+    "4x32 A Seyyar Priz": "4x32A Uzatma Prizi"
+
+    "5x16 A Seyyar Priz": "5x16A Uzatma Prizi"
+    "5x32 A Seyyar Priz": "5x32A Uzatma Prizi"
+
+
+    # =====================================================================
+    # GRUP PRIZ TERMINOLOJISI
+    # =====================================================================
+
+    "3’lü Topraklı Priz": "3’lü Topraklı Grup Priz"
+    "4’lü Topraklı Priz": "4’lü Topraklı Grup Priz"
+    "6’lı Topraklı Priz": "6’lı Topraklı Grup Priz"
+
+    "Üçlü Dikey Çerçeve": "Üçlü Çerçeve Dikey"
+    "Üçlü Yatay Çerçeve": "Üçlü Çerçeve Yatay"
+
+
+    # =====================================================================
+    # DATA / MULTIMEDYA / TELEFON
+    # =====================================================================
+
+    "Data+Numeris Priz": "Data+Numeris Telefon Prizi"
+
+    "Fiber Optik Prizi": "Fiber Optik Data Prizi"
+
+    "Data Priz Jaksız": "Data Prizi Jaksız"
+
+    "HDMI Konnektör": "HDMI Prizi"
+
+    "TV Anten Prizi": "TV Prizi"
+
+
+    # =====================================================================
+    # DAHA KISA DOMAIN PHRASE'LERI
+    # =====================================================================
+
+    "Light Anahtar": "Liht"
+
+    "Uydu Sat Priz": "Uydu Prizi"
+
+    "Zil Anahtarı": "Zil Butonu"
+
+    "Duvar Priz": "Duvar Prizi"
+
+    "Kör Kapak": "Boşluk Kapağı"
+
+
+    # =====================================================================
+    # TEKNIK RATING YAZIMLARI
+    #
+    # Bunlar full CEE phrase'lerden SONRA olmali.
+    # Yoksa:
+    #
+    # 3x16 A Seyyar Priz
+    # once 3x16A'ya donusur ve full phrase key kacabilir.
+    # =====================================================================
+
+    "1x16 A": "1x16A"
+
+    "3x16 A": "3x16A"
+    "3x25 A": "3x25A"
+    "3x32 A": "3x32A"
+
+    "4x16 A": "4x16A"
+    "4x32 A": "4x32A"
+
+    "5x16 A": "5x16A"
+    "5x32 A": "5x32A"
+    "5x63 A": "5x63A"
+
+
+    # =====================================================================
+    # MEVCUT / KISA KISALTMALAR
+    # =====================================================================
+
+    "Ara S.": "Ara Sahalı"
+
+    "Anah.": "Anahtarlı"
+
+    "Metre": "m"
+
     "Blğ.": "Bloğu"
     "Kab.": "Kablolu"
-    "Oto.": "Otomatlı"
-    "Anah.": "Anahtarlı"
-    "Tel.": "Telefon"
-    "Mod.": "Modül"
     "Kap.": "Kapaklı"
+    "Mod.": "Modül"
+    "Mono": "Monofaze"
+    "Oto.": "Otomatlı"
+    "Tel.": "Telefon"
     "Top.": "Topraklı"
-    "Ara S.": "Ara Sahalı"
-    "Amp": "Amper"
-    "Mt": "Metre"
+    "Şeb.": "Şebeke"
 
-  # Bilinen yazim hatalari. Normalizasyon bunlari cozmez: "lnox" kucuk L ile
-  # yazilmis, "Inox" buyuk I ile; normalize edildiklerinde hala farklilar.
-  # Duzeltilen her satir cikti raporunda isaretlenir, sessizce degistirilmez.
-  #
-  # Buraya SADECE normalizasyonun cozemedigi hatalar yazilir. Ornegin
-  # "Çoçuk"/"Çocuk" farki norm() sonrasi zaten kayboluyor (ikisi de "cocuk");
-  # boyle bir satir hicbir sey yapmaz, yaziyormus gibi gorunur. Anahtari ve
-  # degeri normalize edildiginde ayni olan girdiler yuklenirken atilir.
+
+    # =====================================================================
+    # KROSE NUMARALANDIRMASI
+    # =====================================================================
+
+    "No 1": "1 Nolu"
+    "No 2": "2 Nolu"
+    "No 3": "3 Nolu"
+    "No 4": "4 Nolu"
+    "No 5": "5 Nolu"
+    "No 6": "6 Nolu"
+    "No 7": "7 Nolu"
+    "No 8": "8 Nolu"
+
+
+    # =====================================================================
+    # EN KISA TOKEN'LAR
+    # =====================================================================
+
+    "Amp": "Amper"
+
+    "Klm": "Klemensli"
+
+    "Şbk": "Şebeke"
+
+    "ÇK": "Çocuk Korumalı"
+
+    "MF": "Monofaze"
+    "TF": "Trifaze"
+
+    "Mt": "m"
+
+    "Rd": "Radyo"
+
+
+  # -------------------------------------------------------------------------
+  # GERCEK YAZIM HATALARI
+  # -------------------------------------------------------------------------
   yazim_hatalari:
+
+    # Mevcut
     "lnox": "Inox"
     "Guvcu": "Gücü"
     "Elekrik": "Elektrik"
 
+    # Yeni
+    "Makina": "Makine"
 # ---------------------------------------------------------------------------
 # Embedding  (src/embed.py)  - aday cekme
 # ---------------------------------------------------------------------------
