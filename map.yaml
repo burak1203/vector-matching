@@ -1,0 +1,255 @@
+# Dataset-specific text normalization / mapping
+#
+# Bu dosya ürün eşleşmesini hard-code etmez.
+# Amaç, sabit kataloglarımızda aynı ürünü farklı biçimde yazan ifadeleri
+# ortak bir metin formuna yaklaştırmaktır.
+#
+# main.py mapping key'lerini kendi içinde normalize eder ve
+# LONGEST-MATCH-FIRST + SINGLE-PASS uygular.
+#
+# Önerilen şema:
+#   replacements:
+#     "Kaynak ifade": "Kanonik ifade"
+
+replacements:
+
+  # ==========================================================================
+  # ÇOK UZUN / EN SPESİFİK PHRASE'LER
+  # ==========================================================================
+
+  "3’lü Anahtarlı UPS Topraklı Priz": "3’lü Anahtarlı UPS Topraklı Grup Priz"
+  "4’lü Anahtarlı UPS Topraklı Priz": "4’lü Anahtarlı UPS Topraklı Grup Priz"
+  "6’lı Anahtarlı UPS Topraklı Priz": "6’lı Anahtarlı UPS Topraklı Grup Priz"
+
+  "5x63 A Seyyar Priz Pilotlu IP44": "5x63A Pilotlu Uzatma Prizi IP44"
+  "5x63 A Seyyar Priz Pilotlu IP67": "5x63A Pilotlu Uzatma Prizi IP67"
+
+  "3’lü Anahtarlı Topraklı Priz": "3’lü Anahtarlı Topraklı Grup Priz"
+  "4’lü Anahtarlı Topraklı Priz": "4’lü Anahtarlı Topraklı Grup Priz"
+  "6’lı Anahtarlı Topraklı Priz": "6’lı Anahtarlı Topraklı Grup Priz"
+
+  "Kapak Kablo Çıkış Kapağı": "Kablo Çıkış Kapağı"
+  "Plastik Siyah Kablo Bağı": "Plastik Kablo Bağı Siyah"
+
+  "5x63 A Seyyar Priz IP44": "5x63A Uzatma Prizi IP44"
+  "5x63 A Seyyar Priz IP67": "5x63A Uzatma Prizi IP67"
+
+  "Kapı Otomatiği Anahtarı": "Kapı Otomatiği"
+  "Sıva Üstü Montaj Kasası": "Sıva Üstü Kasa"
+
+  "3’lü UPS Topraklı Priz": "3’lü UPS Topraklı Grup Priz"
+  "4’lü UPS Topraklı Priz": "4’lü UPS Topraklı Grup Priz"
+  "6’lı UPS Topraklı Priz": "6’lı UPS Topraklı Grup Priz"
+
+  "USB Konnektör [Şarjsız]": "USB Data Prizi"
+  "USB Konnektör Şarjsız": "USB Data Prizi"
+
+
+  # ==========================================================================
+  # ÇERÇEVE / ANAHTAR / KAPAK PHRASE'LERİ
+  # ==========================================================================
+
+  "Dörtlü Dikey Çerçeve": "Dörtlü Çerçeve Dikey"
+  "Dörtlü Yatay Çerçeve": "Dörtlü Çerçeve Yatay"
+
+  "Işıklı Light Anahtar": "Işıklı Liht"
+
+  "Beşli Dikey Çerçeve": "Beşli Çerçeve Dikey"
+  "Beşli Yatay Çerçeve": "Beşli Çerçeve Yatay"
+
+  "İkili Dikey Çerçeve": "İkili Çerçeve Dikey"
+  "İkili Yatay Çerçeve": "İkili Çerçeve Yatay"
+
+  "Kapak Boşluk Kapağı": "Boşluk Kapağı"
+
+
+  # ==========================================================================
+  # CEE SEYYAR / UZATMA PRİZ PHRASE'LERİ
+  #
+  # Önce en spesifik CEE phrase'leri eşleşir.
+  # Aşağıda ayrıca kataloglarımız için doğrulanmış genel
+  # "Seyyar Priz -> Uzatma Prizi" terminoloji kuralı da bulunur.
+  # ==========================================================================
+
+  "3x16 A Seyyar Priz": "3x16A Uzatma Prizi"
+  "3x32 A Seyyar Priz": "3x32A Uzatma Prizi"
+
+  "4x16 A Seyyar Priz": "4x16A Uzatma Prizi"
+  "4x32 A Seyyar Priz": "4x32A Uzatma Prizi"
+
+  "5x16 A Seyyar Priz": "5x16A Uzatma Prizi"
+  "5x32 A Seyyar Priz": "5x32A Uzatma Prizi"
+
+
+  # ==========================================================================
+  # GRUP PRİZ TERMİNOLOJİSİ
+  # ==========================================================================
+
+  "3’lü Topraklı Priz": "3’lü Topraklı Grup Priz"
+  "4’lü Topraklı Priz": "4’lü Topraklı Grup Priz"
+  "6’lı Topraklı Priz": "6’lı Topraklı Grup Priz"
+
+  "Üçlü Dikey Çerçeve": "Üçlü Çerçeve Dikey"
+  "Üçlü Yatay Çerçeve": "Üçlü Çerçeve Yatay"
+
+
+  # ==========================================================================
+  # DATA / MULTİMEDYA / TELEFON
+  # ==========================================================================
+
+  "Data+Numeris Priz": "Data+Numeris Telefon Prizi"
+
+  "Fiber Optik Prizi": "Fiber Optik Data Prizi"
+
+  "Data Priz Jaksız": "Data Prizi Jaksız"
+
+  "HDMI Konnektör": "HDMI Prizi"
+
+  "TV Anten Prizi": "TV Prizi"
+
+
+  # ==========================================================================
+  # DAHA KISA DOMAIN PHRASE'LERİ
+  # ==========================================================================
+
+  "Light Anahtar": "Liht"
+
+  "Uydu Sat Priz": "Uydu Prizi"
+
+  "Zil Anahtarı": "Zil Butonu"
+
+  "Duvar Priz": "Duvar Prizi"
+
+  "Kör Kapak": "Boşluk Kapağı"
+
+  "Priz (Seyyar)": "Uzatma Prizi"
+  "Seyyar Priz": "Uzatma Prizi"
+
+  "Duvar Tipi Priz": "Duvar Prizi"
+
+  "Buat Kutusu": "Buat"
+
+  "Data Priz": "Data Prizi"
+  "Uydu Priz": "Uydu Prizi"
+
+
+  # ==========================================================================
+  # TEKNİK RATING YAZIMLARI
+  #
+  # main.py zaten bu tip formatları base normalization sırasında da
+  # standartlaştırıyor. Burada tutulmaları önceki map ile uyumluluk içindir;
+  # normalize edildiğinde kaynak ve hedef aynı hale gelirse kod bu rule'u
+  # otomatik olarak aktif map'ten düşürür.
+  # ==========================================================================
+
+  "1x16 A": "1x16A"
+
+  "3x16 A": "3x16A"
+  "3x25 A": "3x25A"
+  "3x32 A": "3x32A"
+
+  "4x16 A": "4x16A"
+  "4x32 A": "4x32A"
+
+  "5x16 A": "5x16A"
+  "5x32 A": "5x32A"
+  "5x63 A": "5x63A"
+
+
+  # ==========================================================================
+  # KISALTMALAR / KATALOG YAZIMLARI
+  # ==========================================================================
+
+  "Ara S.": "Ara Sahalı"
+
+  "Anah.": "Anahtarlı"
+  "Anh.": "Anahtarlı"
+
+  "Komb.": "Kombinasyon"
+  "Ç. Korumalı": "Çocuk Korumalı"
+
+  "Std": "Standart"
+
+  "Wi-Fi": "WiFi"
+  "Wi Fi": "WiFi"
+
+  "Sıvaaltı": "Sıva Altı"
+  "S/Ü": "Sıva Üstü"
+
+  "M.Bej": "Metalik Bej"
+
+  "Metre": "m"
+
+  "Blğ.": "Bloğu"
+  "Kab.": "Kablolu"
+  "Kap.": "Kapaklı"
+  "Mod.": "Modül"
+  "Mono": "Monofaze"
+  "Oto.": "Otomatlı"
+  "Tel.": "Telefon"
+  "Top.": "Topraklı"
+  "Şeb.": "Şebeke"
+
+
+  # ==========================================================================
+  # TAM PHRASE TEKNİK KISALTMALAR
+  #
+  # Tek harfli A./G./Y./M./B./K. gibi parçalar global maplenmez.
+  # Sadece kataloglarda görülen tam ifadeler açılır.
+  # ==========================================================================
+
+  "Ayar S. A. Bobini": "Ayar Sahalı Açtırma Bobini"
+  "Ayar S. Düşük G. Bobini": "Ayar Sahalı Düşük Gerilim Bobini"
+  "Ayar S. Y. Kontak": "Ayar Sahalı Yardımcı Kontak"
+  "Ayar S. M. Mekanizması": "Ayar Sahalı Motor Mekanizması"
+
+  "Yapışkan B. Döşeme K. Kanalı": "Yapışkan Bantlı Döşeme Kablo Kanalı"
+  "Yapışkan B. Pano Tipi K. Kanalı": "Yapışkan Bantlı Pano Tipi Kablo Kanalı"
+
+
+  # ==========================================================================
+  # KROŞE NUMARALANDIRMASI
+  # ==========================================================================
+
+  "No 1": "1 Nolu"
+  "No 2": "2 Nolu"
+  "No 3": "3 Nolu"
+  "No 4": "4 Nolu"
+  "No 5": "5 Nolu"
+  "No 6": "6 Nolu"
+  "No 7": "7 Nolu"
+  "No 8": "8 Nolu"
+
+
+  # ==========================================================================
+  # EN KISA TOKEN'LAR
+  # ==========================================================================
+
+  "Amp": "Amper"
+
+  "Klm": "Klemensli"
+
+  "Şbk": "Şebeke"
+
+  "ÇK": "Çocuk Korumalı"
+
+  "MF": "Monofaze"
+  "TF": "Trifaze"
+
+  "Mt": "m"
+
+  "Rd": "Radyo"
+
+
+  # ==========================================================================
+  # GERÇEK YAZIM HATALARI
+  # ==========================================================================
+
+  "lnox": "Inox"
+  "Guvcu": "Gücü"
+  "Elekrik": "Elektrik"
+  "Makina": "Makine"
+  "Komitatör": "Komütatör"
+  "Veavien": "Vavien"
+  "Aspratör": "Aspiratör"
+
