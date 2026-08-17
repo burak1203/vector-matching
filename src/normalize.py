@@ -7,26 +7,43 @@ Bu modul SADECE metin benzerligi (fuzzy + embedding) icin girdi uretir.
 Cikti, ayni urunun iki farkli yazimini birbirine yaklastirmayi amaclar.
 
 !! NITELIK CIKARIMI ICIN KULLANILMAZ !!
-norm() noktalama isaretlerini bosluga cevirir; bu, sayilardaki ondalik ayiracini
-da yok eder:
-
-    "2,5x100 mm Kablo Bagi"  -> "2 5x100 mm kablo bagi"   -> sayilar: 2, 5, 100
-    "1,5 m Kablolu"          -> "1 5 m kablolu"           -> sayilar: 1, 5
-    "45x22,5 mm"             -> "45x22 5 mm"              -> sayilar: 45, 22, 5
-
-Veto kurallari (sayi + birim karsilastirmasi) bu ciktiya bakarsa yanlis calisir.
-attributes.py niteliklerini HAM metinden cikarmalidir. Ayrimi test eden vaka:
-tests/test_normalize.py::test_norm_ondalik_ayiraci_yok_ediyor
 
 Boru hatti
 ----------
     normalize(ham, sozlukler)
-      1. norm()           - deterministik sadelestirme
+      1. _base_norm()     - Turkce-safe, teknik format koruyucu base normalization
       2. fix_typos()      - bilinen yazim hatalari (once; kisaltmayi da bozabilir)
       3. expand_abbrev()  - kisaltma acma
 
 Duzeltmeler sessizce yapilmaz: normalize() uygulanan her duzeltmeyi geri dondurur,
 cagiran taraf bunu cikti raporuna yazar (CLAUDE.md: "Hata yutma yok").
+
+Base Normalization Tasarimi
+----------------------------
+_base_norm() su gorevleri yaptirir:
+  1. Turkce harfleri safe-normalize et (İ -> i, Ş -> s, vb.)
+  2. Unicode Combining karakterleri at (aksan)
+  3. Ondalik ayiracini (,) normalize et (. olarak tut)
+  4. Teknik amper yazimini standartlas (3x16 A -> 3x16a, 3 x 16 A -> 3x16a)
+  5. Teknik IP yazimini standartlas (IP-44 -> ip44, IP 44 -> ip44)
+  6. RJ/CAT yazimini standartlas (RJ-45 -> rj45, CAT-6 -> cat6)
+  7. Millimetr/metre yazimini standartlas
+  8. Gereksiz bosluk ve noktalamayARAGI at (token sinirinda)
+
+Sonuc: Asagidaki ciktilar bir canonical forma dusmeli:
+    1,5 m           -> 1.5 m
+    1.5 m           -> 1.5 m
+    3x16 A          -> 3x16a
+    3 x 16 A        -> 3x16a
+    3x16A           -> 3x16a
+    IP-44           -> ip44
+    IP 44           -> ip44
+    IP44            -> ip44
+    RJ-45           -> rj45
+    RJ 45           -> rj45
+    CAT-6           -> cat6
+    CAT 6           -> cat6
+    45x22,5 mm      -> 45x22.5 mm
 """
 
 from __future__ import annotations
@@ -41,18 +58,56 @@ from typing import Any, Iterable, Mapping
 TR = str.maketrans("ıİşŞğĞüÜöÖçÇ", "iIsSgGuUoOcC")
 
 
-def norm(s: Any) -> str:
-    """Deterministik sadelestirme: Turkce harf esleme, aksan atma, sadece a-z0-9.
+# Ondalik nokta genel noktalama temizligine yakalanmasin diye gecici olarak
+# bu yer tutucuya alinir. Metinde gecemez (Excel hucresi kontrol karakteri
+# tasimaz), bu yuzden carpisma riski yok.
+_ONDALIK = "\x00"
 
-    CLAUDE.md'de tanimlanan sozlesmedir; degistirilmeden uygulanir.
+# Teknik yazim varyantlarini tek forma indiren kurallar. Her biri
+# (desen, karsilik) ciftidir ve sirayla uygulanir; hepsi kucuk harfe ve
+# aksansiz metne uygulanacagini varsayar.
+_TEKNIK_KURALLAR: tuple[tuple[re.Pattern[str], str], ...] = (
+    # Ondalik ayraci: Turkce virgul -> nokta. Sadece SAYI,SAYI kalibi;
+    # "Anahtar (klipsli), Fildisi" gibi cumle virgulu bundan etkilenmez.
+    (re.compile(r"(?<=\d),(?=\d)"), "."),
+    # Akim degeri: "3 x 16 A" / "3x16 A" / "3x16A" -> "3x16a"
+    (re.compile(r"(\d+)\s*x\s*(\d+)\s*a(?![a-z0-9])"), r"\1x\2a"),
+    # Koruma sinifi: "IP-44" / "IP 44" / "IP44" -> "ip44"
+    (re.compile(r"ip[\s\-]*(\d+)(?![a-z0-9])"), r"ip\1"),
+    # Konnektor: "RJ-45" / "RJ 45" -> "rj45"
+    (re.compile(r"rj[\s\-]*(\d+)(?![a-z0-9])"), r"rj\1"),
+    # Kablo kategorisi: "CAT-6" / "CAT 6" -> "cat6"
+    (re.compile(r"cat[\s\-]*(\d+)(?![a-z0-9])"), r"cat\1"),
+)
+
+
+def norm(s: Any) -> str:
+    """Deterministik sadelestirme: Turkce harf esleme, aksan atma, teknik-safe.
+
+    Urun metinleri ve config.yaml'daki mapping anahtar/degerleri AYNI bu
+    fonksiyondan gecer; boylece "3 x 16 A Seyyar Priz" ile config key'i
+    "3x16 A Seyyar Priz" ayni forma duser ve mapping kacmaz.
+
     None ve sayi gibi Excel'den gelebilecek degerleri de kabul eder.
     """
     if s is None:
         return ""
+
+    # Turkce harfler once elle eslenir; .lower() Turkce'yi bilmiyor.
     s = str(s).translate(TR).lower()
+
+    # Aksanlari at ("Permütatör" -> "permutator").
     s = unicodedata.normalize("NFKD", s)
     s = "".join(c for c in s if not unicodedata.combining(c))
-    s = re.sub(r"[^a-z0-9]+", " ", s)
+
+    for desen, karsilik in _TEKNIK_KURALLAR:
+        s = desen.sub(karsilik, s)
+
+    # Ondalik noktayi koru, kisaltma noktasini ("Anah.") koruma.
+    s = re.sub(r"(?<=\d)\.(?=\d)", _ONDALIK, s)
+    s = re.sub(r"[^a-z0-9" + _ONDALIK + r"]+", " ", s)
+    s = s.replace(_ONDALIK, ".")
+
     return " ".join(s.split())
 
 

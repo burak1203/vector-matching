@@ -301,10 +301,11 @@ normalizasyon:
     "Komitatör": "Komütatör"
     "Veavien": "Vavien"
     "Aspratör": "Aspiratör"
-    
-    yazim_hatalari:
 
-    # Mevcut
+  # Gercek yazim hatalari (kisaltma degil). normalize() once bunlari uygular,
+  # sonra kisaltmalari acar; boylece duzeltilmis metin bir kisaltmaya da
+  # takilabilir.
+  yazim_hatalari:
     "lnox": "Inox"
 
 

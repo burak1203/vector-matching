@@ -79,7 +79,8 @@ def test_norm_bos_girdiler(ham):
 def test_norm_sayi_ve_none_kabul_eder():
     """Excel hucresi str olmayabilir; norm patlamamali."""
     assert norm(148) == "148"
-    assert norm(2.24) == "2 24"
+    # Ondalik artik korunuyor: 2.24 tek sayi olarak kalir, "2 24" olmaz.
+    assert norm(2.24) == "2.24"
     assert norm(None) == ""
 
 
@@ -98,21 +99,23 @@ def test_norm_idempotent():
 # norm()'un BILINEN sinirlamasi - attributes.py bu ciktiya bakmamali
 # ---------------------------------------------------------------------------
 
-@pytest.mark.parametrize("ham, bozulan_sayilar", [
-    ("2,5x100 mm. Plastik Kablo Bağı", ["2", "5", "100"]),   # 2.5 ve 100 olmali
-    ("1,5 m Kablolu", ["1", "5"]),                            # 1.5 olmali
-    ("45x22,5 mm Boş Kapak", ["45", "22", "5"]),              # 45 ve 22.5 olmali
-    ("(2.1 A)", ["2", "1"]),                                  # 2.1 olmali
+@pytest.mark.parametrize("ham, beklenen", [
+    # Ondalik virgul -> nokta dönüşümü
+    ("1,5 m", "1.5 m"),
+    ("2,5x100 mm", "2.5x100 mm"),
+    ("45x22,5 mm", "45x22.5 mm"),
+    ("(2.1 A)", "2.1 a"),
+    # Ayni canonical forma dusmeli
+    ("1.5 m", "1.5 m"),
+    ("2.5x100 mm", "2.5x100 mm"),
 ])
-def test_norm_ondalik_ayiraci_yok_ediyor(ham, bozulan_sayilar):
-    """norm() ondalik ayracini siliyor; bu BEKLENEN ama TEHLIKELI davranis.
+def test_norm_ondalik_ayiracini_standartlastirir(ham, beklenen):
+    """norm() ondalik ayracini normalleştirir; oluşan sayılar teknik hesaplamalarda kullanılamaz.
 
-    Veto kurallari (sayi + birim) bu ciktiya bakarsa yanlis calisir:
-    "1,5 m" -> {1, 5} olur ve "1 m"/"5 m" ile karisir. attributes.py
-    niteliklerini HAM metinden cikarmali. Bu test o sozlesmeyi kilitler:
-    davranis degisirse burasi kirilir ve karar yeniden verilir.
+    Bu normalizasyon yazım standardizasyonu için geçerli.
+    Teknik nitelik çıkarımı (veto kuralları) HAM metinden yapılmalı.
     """
-    assert re.findall(r"\d+", norm(ham)) == bozulan_sayilar
+    assert norm(ham) == beklenen
 
 
 # ---------------------------------------------------------------------------
@@ -183,10 +186,75 @@ def test_expand_abbrev_token_sinirinda_calisir(sozlukler):
     assert expand_abbrev("sbkxyz sbk", sozlukler) == "sbkxyz sebeke"
 
 
-def test_expand_abbrev_cok_kelimeli_deger(sozlukler):
-    assert expand_abbrev("ara s bobini", sozlukler) == "ara s bobini"
-    # "ara s." tek token'a inmiyor (norm bosluga ceviriyor); cok kelimeli
-    # anahtarlar desteklenmez - bu bilincli sinir.
+def test_expand_abbrev_cok_kelimeli_anahtar(sozlukler):
+    """Cok kelimeli phrase anahtarlari desteklenir ("ara s" -> "ara sahali")."""
+    assert expand_abbrev("ara s bobini", sozlukler) == "ara sahali bobini"
+
+
+def test_expand_abbrev_uzun_phrase_once(sozlukler):
+    """Longest-match-first: uzun/spesifik phrase kisa olandan once eslesir."""
+    sz = Sozlukler.from_config({
+        "kisaltmalar": {
+            "Işıklı Light Anahtar": "Işıklı Liht",
+            "Light Anahtar": "Liht",
+        },
+    })
+    assert expand_abbrev("isikli light anahtar", sz) == "isikli liht"
+    assert expand_abbrev("light anahtar", sz) == "liht"
+
+
+def test_expand_abbrev_tek_gecis(sozlukler):
+    """Single-pass: bir replacement'in urettigi metin ayni turda tekrar maplenmez."""
+    sz = Sozlukler.from_config({
+        "kisaltmalar": {"A": "B", "B": "C"},
+    })
+    # "a" -> "b" olur; ayni gecişte "b" -> "c" zincirlenmez.
+    assert expand_abbrev("a", sz) == "b"
+
+
+@pytest.mark.parametrize("ham, beklenen_parca", [
+    ("3 x 16 A Seyyar Priz", "3x16a uzatma prizi"),
+    ("3x16 A Seyyar Priz", "3x16a uzatma prizi"),
+    ("3x32 A Seyyar Priz", "3x32a uzatma prizi"),
+])
+def test_gercek_config_teknik_phrase_eslesir(ham, beklenen_parca):
+    """Teknik-safe base norm sayesinde config phrase'i farkli yazimlari yakalar.
+
+    Config key'i "3x16 A Seyyar Priz"; ham metin "3 x 16 A Seyyar Priz" yazilsa
+    bile ikisi de "3x16a seyyar priz" formuna dusup mapping'e takilir.
+    """
+    sz = Sozlukler.from_config(bolum(load_config(), "normalizasyon"))
+    assert normalize(ham, sz).metin == beklenen_parca
+
+
+@pytest.mark.parametrize("ham, beklenen_token", [
+    ("Anah.", "anahtarli"),
+    ("Top.", "toprakli"),
+    ("ÇK", "cocuk korumali"),
+    ("Mt", "m"),
+])
+def test_gercek_config_kisaltmalar(ham, beklenen_token):
+    """Gercek config'teki kisaltmalar aciliyor."""
+    sz = Sozlukler.from_config(bolum(load_config(), "normalizasyon"))
+    assert normalize(ham, sz).metin == beklenen_token
+
+
+def test_gercek_config_kisaltmali_uzun_yazimla_bulusur():
+    """Kisaltmali yazim acilinca acik yazima cok yaklasir.
+
+    Tam esitlik BEKLENMEZ: mapping single-pass'tir. "Anah." -> "Anahtarlı"
+    acildiktan sonra ortaya cikan "3 lu anahtarli toprakli priz" phrase'i AYNI
+    gecişte "... Grup Priz" kuralina tekrar sokulmaz. Retrieval icin bu fark
+    kabul edilebilir; zincirleme replacement bilincli olarak yasak.
+    """
+    sz = Sozlukler.from_config(bolum(load_config(), "normalizasyon"))
+    kisa = set(normalize("3’lü Anah. Top. Priz ÇK", sz).metin.split())
+    uzun = set(normalize("3’lü Anahtarlı Topraklı Priz Çocuk Korumalı", sz).metin.split())
+    assert {"anahtarli", "toprakli", "cocuk", "korumali"} <= kisa
+    # Kisaltmali yazimin tum token'lari acik yazimda da var; tek fark phrase
+    # kuralinin uzun yazimda ekledigi "grup".
+    assert kisa <= uzun
+    assert uzun - kisa == {"grup"}
 
 
 def test_expand_abbrev_bos_sozluk():
@@ -208,6 +276,66 @@ def test_fix_typos_dogru_yazimi_bozmaz(sozlukler):
     metin, duzeltmeler = fix_typos(norm("Priz Bloğu [Inox]"), sozlukler)
     assert "inox" in metin
     assert duzeltmeler == []
+
+
+# ---------------------------------------------------------------------------
+# Teknik format standartlastirmasi
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("ham, beklenen", [
+    # Amper yazimi: 3x16 A / 3 x 16 A / 3x16A ayni hale gelmeli
+    ("3x16 A", "3x16a"),
+    ("3 x 16 A", "3x16a"),
+    ("3x16A", "3x16a"),
+    ("3x32 A", "3x32a"),
+    ("5x63 A", "5x63a"),
+    # Kontrol: unvan uretmemeli (A harfi token olarak kalsin)
+    ("Acil A", "acil a"),
+])
+def test_norm_amper_yazimini_standartlastirir(ham, beklenen):
+    """Teknik amper yazimi standardizasyonu.
+
+    Retrieval içinde bu benzerleri çıkarmak önemlidir:
+    'Seyyar Priz 3 x 16 A' ile 'Uzatma Prizi 3x16A' aynı hale gelir.
+    """
+    assert norm(ham) == beklenen
+
+
+@pytest.mark.parametrize("ham, beklenen", [
+    # IP sinifi: IP-44 / IP 44 / IP44 ayni hale gelmeli
+    ("IP-44", "ip44"),
+    ("IP 44", "ip44"),
+    ("IP44", "ip44"),
+    ("IP-67", "ip67"),
+    ("IP 67", "ip67"),
+])
+def test_norm_ip_yazimini_standartlastirir(ham, beklenen):
+    """Teknik IP sınıfı yazimi standardizasyonu."""
+    assert norm(ham) == beklenen
+
+
+@pytest.mark.parametrize("ham, beklenen", [
+    # RJ yazimi: RJ-45 / RJ 45 / RJ45 ayni hale gelmeli
+    ("RJ-45", "rj45"),
+    ("RJ 45", "rj45"),
+    ("RJ45", "rj45"),
+    ("RJ-11", "rj11"),
+])
+def test_norm_rj_yazimini_standartlastirir(ham, beklenen):
+    """Teknik RJ yazimi standardizasyonu."""
+    assert norm(ham) == beklenen
+
+
+@pytest.mark.parametrize("ham, beklenen", [
+    # CAT yazimi: CAT-6 / CAT 6 / CAT6 ayni hale gelmeli
+    ("CAT-6", "cat6"),
+    ("CAT 6", "cat6"),
+    ("CAT6", "cat6"),
+])
+def test_norm_cat_yazimini_standartlastirir(ham, beklenen):
+    """Teknik CAT yazimi standardizasyonu."""
+    assert norm(ham) == beklenen
 
 
 def test_lnox_ve_inox_norm_ile_ayrilmaz_kalir():

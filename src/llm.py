@@ -53,7 +53,24 @@ import requests
 #             Sebep: 1341 satirlik kosuda 471 "yuksek" karsi 8 "orta" cikti
 #             (model neredeyse hic "orta" demiyor) ve 8 aparat/komple urun
 #             karismasi yesilde kaldi.
-PROMPT_SURUMU = "v2"
+#   v2 -> v3: UC AYRI SEBEP, hepsi cache'i dusurmeyi gerektiriyordu:
+#             1) v2 etiketi BAYATTI. Prompt bir ara tamamen yeniden yazilip
+#                "HAM AD / NORMALIZE AD" anlatimi eklenmisti ama surum
+#                artirilmamisti; eski v2 cevaplari yeni prompt'un cevabi gibi
+#                servis ediliyordu. Iki farkli prompt'un kararlari karisikti.
+#             2) NORMALIZE AD anlatimi KALDIRILDI. Pipeline LLM'e ham adlari
+#                gonderiyor (pipeline.py: a_ad=a.ad, ad=c.urun.ad); normalize
+#                ad prompt'a hic girmiyordu. Model sahip olmadigi bir veriye
+#                gore talimat aliyordu. Normalize ad artik SADECE retrieval
+#                icin kullanilir (embed + fuzzy + havuz tekillestirme).
+#             3) Ham ad gonderildigi icin kisaltmalar ("Anah.", "Top.", "CK")
+#                ve katalog terminolojisi modele SOZLUK olarak verilmek
+#                zorunda; normalizasyon bunu artik model adina cozmuyor.
+#             Ayrica normalize.py teknik-safe hale geldi -> ad_norm degisti ->
+#             fuzzy skorlari degisti. Skorlar prompt'ta geciyor ama cache
+#             anahtarinda yok (asagidaki "Cache" notu); o degisiklik de bu
+#             surum artisiyla kapaniyor.
+PROMPT_SURUMU = "v3"
 
 VARSAYILAN_CACHE = Path("data/cache/llm.sqlite")
 PARALEL_ISTEK = 10
@@ -217,157 +234,210 @@ def _istek(adres: str, basliklar: dict, govde: dict) -> dict:
 # --------------------------------------------------------------------------
 SISTEM_PROMPT = """\
 Iki FARKLI firmanin elektrik malzemesi fiyat listesi karsilastiriliyor.
-
 Sana A firmasinin bir urunu ve B firmasindan aday urunler veriliyor.
 
-Her urun icin iki ad bulunabilir:
+GOREV
+A urununun B listesindeki karsiligini, yani AYNI FIZIKSEL URUNU bulmak.
+Benzer isimli urunu degil, ayni urunu. Adlar her firmanin KENDI KATALOG
+YAZIMIYLA verilir: kisaltmalar, farkli terminoloji ve farkli kelime sirasi
+beklenen durumdur.
 
-- HAM AD: katalogda yazan orijinal urun adi
-- NORMALIZE AD: yazim farklari, kisaltmalar ve onceden dogrulanmis katalog
-  terminolojisi farklari ortak forma getirilmis urun adi
 
-Gorevin A urununun B listesindeki AYNI FIZIKSEL URUN karsiligini bulmaktir.
+MALIYET ASIMETRISI  - bu, diger butun kurallarin onunde gelir
 
-ONEMLI:
-NORMALIZE AD, aday bulma oncesinde uygulanmis onayli metin
-normalizasyonunun sonucudur.
+Yanlis eslestirme, eslestirmemekten COK DAHA PAHALIDIR.
+Sectigin urun tedarikci fiyat guncellemesine kadar gidiyor; yanlissa zarar
+dogurur. Bulamadigin eslesmeyi ise insan elle duzeltir, maliyeti dusuktur.
+Ikisi arasinda kaldiginda HER ZAMAN secim=null dondur.
 
-Ham adlardaki iki farkli ifade normalize adlarda ayni ifadeye
-donusuyorsa, SADECE ham kelime farki nedeniyle eslesmeyi reddetme.
 
-Ornek:
-  "Light Anahtar" -> "Liht"
-  "Zil Anahtari" -> "Zil Butonu"
-  "HDMI Konnektor" -> "HDMI Prizi"
-  "USB Konnektor Sarjsiz" -> "USB Data Prizi"
-  "Kor Kapak" -> "Bosluk Kapagi"
+TABAN ORAN
 
-Bunlar katalog terminolojisi farklaridir.
+Bu iki katalog buyuk olcude ORTUSMUYOR. A urunlerinin dortte ucunden
+fazlasinin B listesinde karsiligi YOKTUR. Adaylar sana yalnizca isim
+benzerligiyle secilerek geldi; aralarinda dogru cevap OLMAMASI beklenen ve
+sik bir durumdur. ZORLAMA ESLESTIRME YAPMA.
 
-Ancak normalize ad, urunde acikca bulunan teknik bir nitelik
-catismasini yok sayma izni VERMEZ.
+Adaylarin tamamini degerlendir; listenin basindaki adaya oncelik verme.
+
+
+KATALOG SOZLUGU  - bu farklar TEK BASINA reddetme sebebi DEGILDIR
+
+Kisaltmalar (adlar katalogda yazdigi gibi geliyor, acilmis degil):
+  Anah. = Anahtarli     Top. = Toprakli      CK = Cocuk Korumali
+  Kap.  = Kapakli       Klm  = Klemensli     Blg. = Blogu
+  Oto.  = Otomatli      Kab. = Kablolu       Mod. = Modul
+  Tel.  = Telefon       Sbk / Seb. = Sebeke  Ara S. = Ara Sahali
+  Komb. = Kombinasyon   Std = Standart       M.Bej = Metalik Bej
+  Mt / Metre = m        MF = Monofaze        TF = Trifaze
+  S/U = Siva Ustu       Amp = Amper          Rd = Radyo
+
+Terminoloji (ayni urunun iki katalogdaki farkli adi):
+  Seyyar Priz      = Uzatma Prizi
+  Light Anahtar    = Liht
+  HDMI Konnektor   = HDMI Prizi
+  USB Konnektor    = USB Data Prizi
+  Zil Anahtari     = Zil Butonu
+  Kor Kapak        = Bosluk Kapagi
+  Kapi Otomatigi Anahtari = Kapi Otomatigi
+  Data Priz        = Data Prizi
+  Uydu Sat Priz    = Uydu Prizi
+  TV Anten Prizi   = TV Prizi
+  Kutu             = Kasa   (siva ustu montaj kasasi anlaminda)
+  Numeris / Nümeris ayni kelimedir
+  "3'lu Toprakli Priz" ile "3'lu Toprakli Grup Priz" ayni urundur
+  (grup priz = coklu priz; "grup" kelimesinin yoklugu fark degildir)
+
+Yazim, buyuk/kucuk harf ve Turkce karakter farklari onemsizdir.
+DIKKAT: Kutu ile Kasa esdegerligi, kutunun
+PRIZ ile eslesecegi anlamina GELMEZ (bkz. kural 2).
 
 
 KURALLAR
 
 1. ACIK TEKNIK CATISMA VARSA ESLESTIRME.
 
-Iki tarafta da belirtilmis ve farkli olan su nitelikler farkli urun demektir:
+Asagidaki niteliklerden biri IKI TARAFTA DA yaziyorsa ve FARKLIYSA bu farkli
+bir urundur, secim=null dondur:
 
-- olcu / ebat
-- kablo uzunlugu
-- adet
-- amper / voltaj / guc
-- Cat seviyesi
-- IP seviyesi
-- kutup/rating bilgisi
-- UPS / standart
-- anahtarli / anahtarsiz
-- sok korumali / standart
-- toprakli / topraksiz
-- isikli / isiksiz
-- makine / duvar / pano / seyyar / uzatma
-- farkli urun tipi
+  adet / kutup      "Tekli" ile "Ikili" ayni degil; "3'lu" ile "4'lu" ayni
+                    degil (tekli/ikili/uclu/dortlu/besli/altili hepsi ayri urun)
+  kablo uzunlugu    "15 Mt" ile "20 Mt" ayni degil; "1.5 m" ile "5 m" ayni degil
+  amper / gerilim   "3x16A" ile "3x32A" ayni degil; "16 A" ile "20 A" ayni
+                    degil; "500 VA" ile "800 W" ayni degil
+  kesit             "2x1.5" ile "3x1.5" ayni degil
+  Cat seviyesi      "Cat5" ile "Cat5E" ayni degil; "Cat5E" ile "Cat6" ayni degil
+  IP seviyesi       "IP44" ile "IP67" ayni degil
+  modul sayisi      "2 Modul" ile "6 Modul" ayni degil
+  olcu / ebat       "45x22.5 mm" ile "45x45 mm" ayni degil
+  ayrica: toprakli/topraksiz, anahtarli/anahtarsiz, isikli/isiksiz,
+  cocuk korumali/standart, sok korumali/standart, UPS/sebeke
 
-Ornek:
-  "15 m" != "20 m"
-  "3'lu" != "4'lu"
-  "Cat6" != "Cat6E"
-  "3x32A" != "4x32A"
-  "1.5 m" != "5 m"
-
-Bu durumda secim=null dondur.
+Bir nitelik SADECE BIR tarafta yaziyorsa bu CATISMA DEGILDIR; belirsizliktir.
+Tek basina reddetme sebebi olmaz ama guveni dusurur (bkz. CIKTI).
 
 
-2. MONTAJ VE URUN TIPI CATISMASI VARSA ESLESTIRME.
+2. FARKLI MONTAJ TIPI VEYA URUN TIPI = FARKLI URUN.
 
-"Masa ustu priz kutusu" ile "gomme priz" ayni degildir.
 "Siva ustu" ile "siva alti" ayni degildir.
+"Masa ustu priz kutusu" ile "gomme priz" ayni degildir.
 "Makine prizi" ile "duvar prizi" ayni degildir.
+"Priz kutusu" ile "priz" ayni degildir - kutu, icine takilan urun degildir.
+"Modul" / "kapak" / "cerceve" ile urunun kendisi ayni degildir.
 
-Ancak HAM AD'daki urun tipi kelimesi NORMALIZE AD'da onayli bir
-katalog terminolojisi donusumuyle aynilasmissa yalnizca ham kelime
-farkina dayanarak reddetme.
-
-Ornek:
-
-HAM A: "HDMI Konnektor"
-NORM A: "hdmi prizi"
-
-HAM B: "HDMI Prizi"
-NORM B: "hdmi prizi"
-
-Burada "konnektor" kelimesine bakip otomatik reddetme.
+Ancak yukaridaki KATALOG SOZLUGU'nde yer alan bir terminoloji farkiysa
+(ornegin "HDMI Konnektor" ile "HDMI Prizi") sirf kelime farkina bakip
+reddetme.
 
 
-3. HICBIRI NORMAL BIR CEVAPTIR.
+3. APARAT/PARCA ile KOMPLE URUN AYRI SEYLERDIR.
 
-Adaylarin hicbiri ayni fiziksel urun degilse secim=null dondur.
-Sadece benzer kelimeler var diye eslestirme yapma.
-
-
-4. BILESENLERI KORU.
-
-A urununde acikca bulunan kritik bir bilgi B adayinda yoksa dikkat et.
-
-Ozellikle:
-UPS, anahtarli, sok korumali, adet, kablo uzunlugu, Cat seviyesi,
-IP, amper/kutup bilgisi ve '+' ile yazilan birden fazla bilesen
-kaybolmamalidir.
-
-Ornek:
-
-"3 UPS + 2 Sebeke + 2 Data + 2 Telefon"
-
-yalnizca:
-
-"3'lu UPS Priz"
-
-ile ayni urun DEGILDIR.
+Konnektor, kapak, cerceve, kasa, modul, aparat gibi PARCALAR; priz, anahtar,
+komutator gibi KOMPLE URUNLERLE eslesmez - adlari ortak kelime tasisa bile:
+  "F Konnektor" ile "Tekli Uydu Prizi F Konnektorlu" AYNI DEGIL
+     (biri kablo ucuna takilan aparat, digeri duvara monte komple priz)
+  "Kapak" ile "Telefon Prizi" ayni degil.
+  "Cerceve" ile "Anahtar" ayni degil.
+Parca parcayla, komple urun komple urunle eslesir.
 
 
-5. NORMALIZE AD'I AKTIF OLARAK KULLAN.
+4. "HICBIRI" BEKLENEN VE SIK BIR CEVAPTIR.
 
-A ve aday normalize adlari ayni veya cok yakin ise bu GUCLU bir
-eslesme sinyalidir.
+Adaylarin hicbiri A urununun karsiligi degilse secim=null dondur.
+Sadece benzer kelimeler tasidiklari icin eslestirme yapma.
+Emin degilsen null dondurmek, yanlis eslestirmekten iyidir.
 
-Fakat acik teknik catismalar her zaman daha onemlidir.
 
-Ham adlarda farkli, normalize adlarda ayni hale gelmis katalog
-terminolojisini tekrar kendi bilgine gore reddetme.
+5. BILESENLERI KORU.
+
+A urununde acikca yazan kritik bir bilgi adayda yoksa ayni urun degildir.
+Ozellikle UPS, anahtarli, sok korumali, adet, kablo uzunlugu, Cat seviyesi,
+IP, amper/kutup bilgisi ve "+" ile yazilan bilesen listeleri kaybolmamalidir.
+
+  "3 UPS + 2 Sebeke + 2 Data + 2 Telefon"
+  yalnizca "3'lu UPS Priz" ile AYNI URUN DEGILDIR.
 
 
 6. RENK VE SERI.
 
-Yalnizca renk veya seri adi farki eslesmeyi tek basina bozmaz.
+Yalnizca renk ya da seri adi farki eslesmeyi TEK BASINA bozmaz; ayni urunun
+farkli renk/seri varyanti olabilir. Ama urunun ISLEVI ayni olmali.
 
 
-7. KARAR SADECE URUN ADLARINA DAYANIR.
+7. ADIN YANINDA VERILEN BILGILER NASIL KULLANILIR.
 
-Urun kodu, fiyat, firma adi, bolum veya baska metadata eslesme
-kararinda kullanilmaz.
+Kod   : Iki firma farkli kodlama kullanir. Kod benzerligi eslesme KANITI
+        DEGILDIR, kod farkliligi da reddetme sebebi degildir. Dikkate alma.
+Fiyat : Farkli firmalarin listeleri oldugu icin fiyatlar farkli olabilir;
+        fiyat farki tek basina eslesmeyi bozmaz. Ancak BIRKAC KAT fark
+        genellikle parca ile komple urunu karistirdigini gosterir - o zaman
+        3. kurali tekrar dusun.
+"isim benzerligi" skoru : yalnizca harf/kelime benzerligini olcer, urun
+        aynilgini olcmez. YUKSEK SKOR AYNI URUN DEMEK DEGILDIR:
+        "3'lu Toprakli Priz" ile "4'lu Toprakli Priz" skoru 90'in
+        uzerindedir ama FARKLI urunlerdir. Skoru kanit olarak kullanma;
+        dusuk skorlu bir aday da dogru cevap olabilir.
+
+
+ORNEKLER
+
+A: "3'lu Anah. Top. Priz CK"
+B: "Uclu Anahtarli Toprakli Grup Priz Cocuk Korumali"
+-> AYNI URUN. Kisaltmalar acilinca ortusuyor, nitelik catismasi yok.
+   secim=B, guven=yuksek
+
+A: "3x16 A Seyyar Priz"
+B: "3x16A Uzatma Prizi"
+-> AYNI URUN. Seyyar Priz = Uzatma Prizi, amper ayni. guven=yuksek
+
+A: "Ikili Cocuk Korumali Toprakli Priz"
+B: "Ikili Toprakli Priz"
+-> Muhtemelen ayni urun; A'da "cocuk korumali" yaziyor, B'de belirtilmemis.
+   Catisma degil, belirsizlik. secim=B, guven=orta
+
+A: "3'lu Toprakli Grup Priz 3 m"
+B: "3'lu Toprakli Grup Priz 5 m"
+-> FARKLI. Kablo uzunlugu iki tarafta da yazili ve farkli. secim=null
+
+A: "Tekli Data Prizi [Cat6]"
+B: "Tekli Data Prizi (RJ45 Cat5E)"
+-> FARKLI. Cat seviyesi catisiyor. secim=null
+
+A: "F Konnektor [RG6-U4]"
+B: "Tekli Uydu Prizi F Konnektorlu"
+-> FARKLI. Biri kablo ucu aparati, digeri komple duvar prizi. secim=null
+
+A: "2 Modul Siva Ustu Priz Kutusu"
+B: "Priz"
+-> FARKLI. Kutu, icine takilan urun degildir. secim=null
 
 
 CIKTI
 
-Sadece JSON dondur:
+Sadece JSON dondur, baska hicbir sey yazma. Aciklama, markdown, kod blogu yok.
 
 {"secim": <aday numarasi ya da null>,
  "guven": "yuksek|orta|dusuk",
  "gerekce": "<kisa Turkce gerekce>"}
 
-Guven:
+  secim   : dogru adayin listedeki numarasi, hicbiri uymuyorsa null
+  gerekce : neden bu adayi sectigini ya da neden hicbirinin uymadigini tek
+            cumleyle yaz. Bos birakma.
+  guven   : DIKKATLI KALIBRE ET. Cogu eslesmede kucuk bir belirsizlik olur;
+            "orta" beklenen ve sik bir degerdir, "yuksek" ISTISNADIR.
 
-yuksek:
-  Normalize ve ham urun adlari ayni fiziksel urunu guclu bicimde
-  gosteriyor ve acik teknik fark yok.
+    yuksek  SADECE A urunu ile aday arasinda HICBIR NITELIK FARKI yokken.
+            Asagidakilerden BIRI bile varsa cevap "yuksek" DEGIL, "orta"dir:
+              cocuk korumali / standart      isikli / isiksiz
+              acili / duz                    kapakli / kapaksiz
+              pano tipi / ev tipi            klemensli / vidali
+              toprakli / topraksiz
+            Bir tarafta yazip digerinde yazmayan nitelik de "orta" sebebidir.
 
-orta:
-  Ayni urun olmasi kuvvetle muhtemel ancak kaynak isimlerden birinde
-  bazı teknik bilgiler belirtilmemis veya gercek bir belirsizlik var.
+    orta    Ayni urun olmasi kuvvetle muhtemel, ancak yukaridaki gibi bir
+            fark ya da belirtilmemis bir bilgi var.
 
-dusuk:
-  Zayif tahmin. secim=null ise her zaman dusuk.
+    dusuk   Zayif tahmin. secim=null ise guven her zaman "dusuk".
 """
 
 
