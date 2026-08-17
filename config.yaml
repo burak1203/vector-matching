@@ -66,10 +66,6 @@ normalizasyon:
   # -------------------------------------------------------------------------
   kisaltmalar:
 
-    # =====================================================================
-    # COK UZUN / EN SPESIFIK PHRASE'LER
-    # =====================================================================
-
     "3’lü Anahtarlı UPS Topraklı Priz": "3’lü Anahtarlı UPS Topraklı Grup Priz"
     "4’lü Anahtarlı UPS Topraklı Priz": "4’lü Anahtarlı UPS Topraklı Grup Priz"
     "6’lı Anahtarlı UPS Topraklı Priz": "6’lı Anahtarlı UPS Topraklı Grup Priz"
@@ -94,12 +90,13 @@ normalizasyon:
     "4’lü UPS Topraklı Priz": "4’lü UPS Topraklı Grup Priz"
     "6’lı UPS Topraklı Priz": "6’lı UPS Topraklı Grup Priz"
 
+    "USB Konnektör [Şarjsız]": "USB Data Prizi"
     "USB Konnektör Şarjsız": "USB Data Prizi"
 
 
-    # =====================================================================
-    # CERCEVE / ANAHTAR / KAPAK PHRASE'LERI
-    # =====================================================================
+    # ==========================================================================
+    # ÇERÇEVE / ANAHTAR / KAPAK PHRASE'LERİ
+    # ==========================================================================
 
     "Dörtlü Dikey Çerçeve": "Dörtlü Çerçeve Dikey"
     "Dörtlü Yatay Çerçeve": "Dörtlü Çerçeve Yatay"
@@ -115,12 +112,13 @@ normalizasyon:
     "Kapak Boşluk Kapağı": "Boşluk Kapağı"
 
 
-    # =====================================================================
-    # CEE SEYYAR / UZATMA PRIZ PHRASE'LERI
+    # ==========================================================================
+    # CEE SEYYAR / UZATMA PRİZ PHRASE'LERİ
     #
-    # Global "Seyyar Priz -> Uzatma Prizi" YOK.
-    # Yalniz modelin hata yaptigi CEE rating aileleri.
-    # =====================================================================
+    # Önce en spesifik CEE phrase'leri eşleşir.
+    # Aşağıda ayrıca kataloglarımız için doğrulanmış genel
+    # "Seyyar Priz -> Uzatma Prizi" terminoloji kuralı da bulunur.
+    # ==========================================================================
 
     "3x16 A Seyyar Priz": "3x16A Uzatma Prizi"
     "3x32 A Seyyar Priz": "3x32A Uzatma Prizi"
@@ -132,9 +130,9 @@ normalizasyon:
     "5x32 A Seyyar Priz": "5x32A Uzatma Prizi"
 
 
-    # =====================================================================
-    # GRUP PRIZ TERMINOLOJISI
-    # =====================================================================
+    # ==========================================================================
+    # GRUP PRİZ TERMİNOLOJİSİ
+    # ==========================================================================
 
     "3’lü Topraklı Priz": "3’lü Topraklı Grup Priz"
     "4’lü Topraklı Priz": "4’lü Topraklı Grup Priz"
@@ -144,9 +142,9 @@ normalizasyon:
     "Üçlü Yatay Çerçeve": "Üçlü Çerçeve Yatay"
 
 
-    # =====================================================================
-    # DATA / MULTIMEDYA / TELEFON
-    # =====================================================================
+    # ==========================================================================
+    # DATA / MULTİMEDYA / TELEFON
+    # ==========================================================================
 
     "Data+Numeris Priz": "Data+Numeris Telefon Prizi"
 
@@ -159,9 +157,9 @@ normalizasyon:
     "TV Anten Prizi": "TV Prizi"
 
 
-    # =====================================================================
-    # DAHA KISA DOMAIN PHRASE'LERI
-    # =====================================================================
+    # ==========================================================================
+    # DAHA KISA DOMAIN PHRASE'LERİ
+    # ==========================================================================
 
     "Light Anahtar": "Liht"
 
@@ -173,16 +171,25 @@ normalizasyon:
 
     "Kör Kapak": "Boşluk Kapağı"
 
+    "Priz (Seyyar)": "Uzatma Prizi"
+    "Seyyar Priz": "Uzatma Prizi"
 
-    # =====================================================================
-    # TEKNIK RATING YAZIMLARI
+    "Duvar Tipi Priz": "Duvar Prizi"
+
+    "Buat Kutusu": "Buat"
+
+    "Data Priz": "Data Prizi"
+    "Uydu Priz": "Uydu Prizi"
+
+
+    # ==========================================================================
+    # TEKNİK RATING YAZIMLARI
     #
-    # Bunlar full CEE phrase'lerden SONRA olmali.
-    # Yoksa:
-    #
-    # 3x16 A Seyyar Priz
-    # once 3x16A'ya donusur ve full phrase key kacabilir.
-    # =====================================================================
+    # main.py zaten bu tip formatları base normalization sırasında da
+    # standartlaştırıyor. Burada tutulmaları önceki map ile uyumluluk içindir;
+    # normalize edildiğinde kaynak ve hedef aynı hale gelirse kod bu rule'u
+    # otomatik olarak aktif map'ten düşürür.
+    # ==========================================================================
 
     "1x16 A": "1x16A"
 
@@ -198,13 +205,27 @@ normalizasyon:
     "5x63 A": "5x63A"
 
 
-    # =====================================================================
-    # MEVCUT / KISA KISALTMALAR
-    # =====================================================================
+    # ==========================================================================
+    # KISALTMALAR / KATALOG YAZIMLARI
+    # ==========================================================================
 
     "Ara S.": "Ara Sahalı"
 
     "Anah.": "Anahtarlı"
+    "Anh.": "Anahtarlı"
+
+    "Komb.": "Kombinasyon"
+    "Ç. Korumalı": "Çocuk Korumalı"
+
+    "Std": "Standart"
+
+    "Wi-Fi": "WiFi"
+    "Wi Fi": "WiFi"
+
+    "Sıvaaltı": "Sıva Altı"
+    "S/Ü": "Sıva Üstü"
+
+    "M.Bej": "Metalik Bej"
 
     "Metre": "m"
 
@@ -219,9 +240,25 @@ normalizasyon:
     "Şeb.": "Şebeke"
 
 
-    # =====================================================================
-    # KROSE NUMARALANDIRMASI
-    # =====================================================================
+    # ==========================================================================
+    # TAM PHRASE TEKNİK KISALTMALAR
+    #
+    # Tek harfli A./G./Y./M./B./K. gibi parçalar global maplenmez.
+    # Sadece kataloglarda görülen tam ifadeler açılır.
+    # ==========================================================================
+
+    "Ayar S. A. Bobini": "Ayar Sahalı Açtırma Bobini"
+    "Ayar S. Düşük G. Bobini": "Ayar Sahalı Düşük Gerilim Bobini"
+    "Ayar S. Y. Kontak": "Ayar Sahalı Yardımcı Kontak"
+    "Ayar S. M. Mekanizması": "Ayar Sahalı Motor Mekanizması"
+
+    "Yapışkan B. Döşeme K. Kanalı": "Yapışkan Bantlı Döşeme Kablo Kanalı"
+    "Yapışkan B. Pano Tipi K. Kanalı": "Yapışkan Bantlı Pano Tipi Kablo Kanalı"
+
+
+    # ==========================================================================
+    # KROŞE NUMARALANDIRMASI
+    # ==========================================================================
 
     "No 1": "1 Nolu"
     "No 2": "2 Nolu"
@@ -233,9 +270,9 @@ normalizasyon:
     "No 8": "8 Nolu"
 
 
-    # =====================================================================
+    # ==========================================================================
     # EN KISA TOKEN'LAR
-    # =====================================================================
+    # ==========================================================================
 
     "Amp": "Amper"
 
@@ -253,18 +290,24 @@ normalizasyon:
     "Rd": "Radyo"
 
 
-  # -------------------------------------------------------------------------
-  # GERCEK YAZIM HATALARI
-  # -------------------------------------------------------------------------
-  yazim_hatalari:
+    # ==========================================================================
+    # GERÇEK YAZIM HATALARI
+    # ==========================================================================
 
-    # Mevcut
     "lnox": "Inox"
     "Guvcu": "Gücü"
     "Elekrik": "Elektrik"
-
-    # Yeni
     "Makina": "Makine"
+    "Komitatör": "Komütatör"
+    "Veavien": "Vavien"
+    "Aspratör": "Aspiratör"
+    
+    yazim_hatalari:
+
+    # Mevcut
+    "lnox": "Inox"
+
+
 # ---------------------------------------------------------------------------
 # Embedding  (src/embed.py)  - aday cekme
 # ---------------------------------------------------------------------------
